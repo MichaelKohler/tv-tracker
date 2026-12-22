@@ -44,7 +44,7 @@ export function PasswordRemove({
     setIsRemoving(true);
 
     try {
-      const optionsResponse = await fetch("/passkey/login-options");
+      const optionsResponse = await fetch("/passkey/reauth-options");
       if (!optionsResponse.ok) {
         throw new Error("Failed to get authentication options");
       }

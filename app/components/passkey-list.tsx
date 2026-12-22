@@ -52,7 +52,7 @@ export function PasskeyList({ passkeys, hasPassword }: PasskeyListProps) {
     setPasskeyError(null);
 
     try {
-      const optionsResponse = await fetch("/passkey/login-options");
+      const optionsResponse = await fetch("/passkey/reauth-options");
       if (!optionsResponse.ok) {
         throw new Error("Failed to get authentication options");
       }

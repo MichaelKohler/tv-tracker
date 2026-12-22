@@ -11,6 +11,7 @@ import {
   prepareSessionRotation,
   sessionStorage,
   setPasskeyChallenge,
+  setPasskeyReauthChallenge,
 } from "./session.server";
 import { prisma } from "./__mocks__/db.server";
 import { runWithRequestContext } from "./request-context.server";
@@ -369,8 +370,11 @@ describe("session revocation", () => {
     );
   });
 
-  it("clears the pending passkey challenge when rotating", async () => {
-    const session = await setPasskeyChallenge(requestWithCookie(), "challenge");
+  it("clears the pending passkey reauth challenge when rotating", async () => {
+    const session = await setPasskeyReauthChallenge(
+      requestWithCookie(),
+      "challenge"
+    );
     const setCookie = await sessionStorage.commitSession(session);
 
     const { headers } = await prepareSessionRotation(
@@ -378,6 +382,6 @@ describe("session revocation", () => {
     );
 
     const rotated = await sessionStorage.getSession(headers["Set-Cookie"]);
-    expect(rotated.get("passkeyChallenge")).toBeUndefined();
+    expect(rotated.get("passkeyReauthChallenge")).toBeUndefined();
   });
 });

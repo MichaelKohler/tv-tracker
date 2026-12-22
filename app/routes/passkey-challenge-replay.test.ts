@@ -339,19 +339,18 @@ describe("passkey challenge consumption", () => {
       expect(getData(replay)).toEqual({ error: "Challenge already used" });
     });
 
-    it("does not let a password removal assertion log in", async () => {
+    it("does not let a password removal assertion delete the account", async () => {
       const cookie = await createCookie();
 
       await accountAction(routeArgs(removeRequest(cookie)));
-      const replay = await loginVerifyAction(
-        routeArgs(
-          jsonRequest("/passkey/login-verify", cookie, {
-            credential: { id: "credential-1" },
-          })
-        )
+      const replay = await deletionAction(
+        routeArgs(formRequest("/deletion", cookie, { passkeyCredential }))
       );
 
-      expect(getData(replay)).toEqual({ error: "Challenge already used" });
+      expect(deleteUserByUserId).not.toHaveBeenCalled();
+      expect(getData(replay)).toEqual({
+        errors: { deletion: "Challenge already used", password: null },
+      });
     });
 
     it("registers only one passkey with a replayed reauth assertion", async () => {
@@ -395,6 +394,35 @@ describe("passkey challenge consumption", () => {
     });
   });
 
+  describe("challenge slot", () => {
+    it("verifies account actions against the reauth challenge", async () => {
+      await accountAction(routeArgs(removeRequest(await createCookie())));
+
+      expect(verifyAuthenticationResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ expectedChallenge: REAUTH_CHALLENGE })
+      );
+      expect(removePassword).toHaveBeenCalledOnce();
+    });
+
+    it("does not accept a login challenge for an account action", async () => {
+      const session = await sessionStorage.getSession();
+      session.set("sessionToken", TEST_SESSION_TOKEN);
+      session.set("passkeyChallenge", {
+        challenge: CHALLENGE,
+        issuedAt: Date.now(),
+      });
+      const cookie = (await sessionStorage.commitSession(session)).split(
+        ";"
+      )[0];
+
+      const response = await accountAction(routeArgs(removeRequest(cookie)));
+
+      expect(removePassword).not.toHaveBeenCalled();
+      expect(verifyAuthenticationResponse).not.toHaveBeenCalled();
+      expect(getGenericError(response)).toBe("No challenge found");
+    });
+  });
+
   describe("challenge lifetime", () => {
     it("accepts a challenge just inside its lifetime", async () => {
       const cookie = await createCookie({
@@ -421,7 +449,7 @@ describe("passkey challenge consumption", () => {
     it("rejects a challenge stored before lifetimes were added", async () => {
       const session = await sessionStorage.getSession();
       session.set("sessionToken", TEST_SESSION_TOKEN);
-      session.set("passkeyChallenge", CHALLENGE);
+      session.set("passkeyReauthChallenge", REAUTH_CHALLENGE);
       const cookie = (await sessionStorage.commitSession(session)).split(
         ";"
       )[0];
@@ -483,7 +511,7 @@ describe("passkey challenge consumption", () => {
   });
 
   describe("clearing the challenge from the cookie", () => {
-    it("clears the challenge after removing the password", async () => {
+    it("clears the reauth challenge after removing the password", async () => {
       const response = await accountAction(
         routeArgs(removeRequest(await createCookie()))
       );
@@ -491,8 +519,8 @@ describe("passkey challenge consumption", () => {
       const { challenge, reauthChallenge, sessionToken } = await readChallenges(
         getSetCookie(response)
       );
-      expect(challenge).toBeUndefined();
-      expect(reauthChallenge).toMatchObject({ challenge: REAUTH_CHALLENGE });
+      expect(challenge).toMatchObject({ challenge: CHALLENGE });
+      expect(reauthChallenge).toBeUndefined();
       expect(sessionToken).toEqual(expect.any(String));
     });
 
@@ -501,7 +529,7 @@ describe("passkey challenge consumption", () => {
       ["NO_PASSWORD_TO_REMOVE", 400],
       ["UNEXPECTED", 500],
     ])(
-      "clears the challenge when password removal fails with %s",
+      "clears the reauth challenge when password removal fails with %s",
       async (message, status) => {
         vi.mocked(removePassword).mockRejectedValueOnce(new Error(message));
 
@@ -512,22 +540,22 @@ describe("passkey challenge consumption", () => {
 
         expect(init.status).toBe(status);
         expect(
-          (await readChallenges(getSetCookie(response))).challenge
+          (await readChallenges(getSetCookie(response))).reauthChallenge
         ).toBeUndefined();
       }
     );
 
-    it("clears the challenge after setting a password", async () => {
+    it("clears the reauth challenge after setting a password", async () => {
       const response = await accountAction(
         routeArgs(setPasswordRequest(await createCookie()))
       );
 
       expect(
-        (await readChallenges(getSetCookie(response))).challenge
+        (await readChallenges(getSetCookie(response))).reauthChallenge
       ).toBeUndefined();
     });
 
-    it("clears the challenge when setting a password fails", async () => {
+    it("clears the reauth challenge when setting a password fails", async () => {
       vi.mocked(changePassword).mockRejectedValueOnce(new Error("UNEXPECTED"));
 
       const response = await accountAction(
@@ -535,7 +563,7 @@ describe("passkey challenge consumption", () => {
       );
 
       expect(
-        (await readChallenges(getSetCookie(response))).challenge
+        (await readChallenges(getSetCookie(response))).reauthChallenge
       ).toBeUndefined();
     });
 

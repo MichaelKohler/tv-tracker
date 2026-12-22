@@ -60,7 +60,7 @@ export function PasswordChangeForm({
     const formData = new FormData(e.currentTarget);
 
     try {
-      const optionsResponse = await fetch("/passkey/login-options");
+      const optionsResponse = await fetch("/passkey/reauth-options");
       if (!optionsResponse.ok) {
         throw new Error("Failed to get authentication options");
       }

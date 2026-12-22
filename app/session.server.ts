@@ -187,7 +187,7 @@ export async function prepareSessionRotation(request: Request) {
   );
   session.set(SESSION_TOKEN_KEY, token);
   session.set(SESSION_EXPIRES_AT_KEY, expiresAt);
-  session.unset(PASSKEY_CHALLENGE_KEY);
+  session.unset(PASSKEY_REAUTH_CHALLENGE_KEY);
   return {
     replacementSession,
     headers: { "Set-Cookie": await sessionStorage.commitSession(session) },
