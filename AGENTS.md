@@ -97,7 +97,7 @@ When flipt.io is unreachable, flags fall back to safe defaults defined in `DEFAU
 
 - Most features default to `false` (disabled) for safety
 - `MAINTENANCE_MODE` defaults to `true` (app available)
-- `SIGNUP_DISABLED` defaults to `false` (signup allowed)
+- `SIGNUP_DISABLED` defaults to `true` (signup closed), so signup never opens just because flipt.io is unreachable
 
 ### Build Commands (Validated Working Order)
 

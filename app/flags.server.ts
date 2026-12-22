@@ -52,7 +52,7 @@ export const FLAGS = {
 
 export const DEFAULT_FLAG_VALUES: Record<string, boolean> = {
   [FLAGS.MAINTENANCE_MODE]: true,
-  [FLAGS.SIGNUP_DISABLED]: false,
+  [FLAGS.SIGNUP_DISABLED]: true,
   [FLAGS.FETCH_FROM_SOURCE]: false,
   [FLAGS.SEARCH]: false,
   [FLAGS.ADD_SHOW]: false,
