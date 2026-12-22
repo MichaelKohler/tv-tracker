@@ -1,5 +1,7 @@
 import type { Episode, Show } from "@prisma/client";
 import { Link } from "react-router";
+
+import { EPISODE_FALLBACK_IMG_PATH } from "../constants";
 import { padNumber } from "../utils";
 
 interface Props {
@@ -20,7 +22,7 @@ export default function EpisodeCard({ episode }: Props) {
       >
         <div className="min-h-[140px] min-w-[125px] flex-none">
           <img
-            src={episode.show.imageUrl || "/episode-fallback.png"}
+            src={episode.show.imageUrl || EPISODE_FALLBACK_IMG_PATH}
             alt=""
             loading="lazy"
             className="rounded-lg"

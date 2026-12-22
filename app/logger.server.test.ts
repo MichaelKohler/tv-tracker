@@ -1,4 +1,9 @@
-import { hashEmail, logInfo } from "./logger.server";
+import {
+  hashEmail,
+  logError,
+  logInfo,
+  serializeLogData,
+} from "./logger.server";
 
 describe("hashEmail", () => {
   const originalSecret = process.env.SESSION_SECRET;
@@ -56,5 +61,79 @@ describe("hashEmail", () => {
       "user@example.com"
     );
     consoleLog.mockRestore();
+  });
+});
+
+describe("serializeLogData", () => {
+  it("writes the log entry on a single line", () => {
+    expect(serializeLogData({ message: "hi", context: { a: 1 } })).toBe(
+      '{"message":"hi","context":{"a":1}}'
+    );
+  });
+
+  it("marks circular references instead of throwing", () => {
+    const circular: Record<string, unknown> = { name: "loop" };
+    circular.self = circular;
+
+    expect(JSON.parse(serializeLogData({ circular }))).toEqual({
+      circular: { name: "loop", self: "[Circular]" },
+    });
+  });
+
+  it("keeps repeated references that are not circular", () => {
+    const shared = { value: 1 };
+
+    expect(
+      JSON.parse(serializeLogData({ first: shared, second: shared }))
+    ).toEqual({
+      first: { value: 1 },
+      second: { value: 1 },
+    });
+  });
+
+  it("writes bigint values as strings", () => {
+    expect(serializeLogData({ counter: BigInt(5) })).toBe('{"counter":"5"}');
+  });
+
+  it("falls back to an error entry when serialization throws", () => {
+    const throwing = {
+      toJSON() {
+        throw new Error("boom");
+      },
+    };
+
+    expect(JSON.parse(serializeLogData(throwing))).toEqual({
+      message: "Failed to serialize log data",
+      error: "Error: boom",
+    });
+  });
+});
+
+describe("logError", () => {
+  it("logs errors with a circular cause on a single line", () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const inner = new Error("inner");
+    const outer = new Error("outer", { cause: inner });
+    inner.cause = outer;
+    const circularCause: Record<string, unknown> = {};
+    circularCause.self = circularCause;
+
+    expect(() => logError("Failed", {}, outer)).not.toThrow();
+    expect(() =>
+      logError("Failed", {}, new Error("plain", { cause: circularCause }))
+    ).not.toThrow();
+
+    const output = String(consoleError.mock.calls[0]![0]);
+    expect(output).not.toContain("\n  ");
+    expect(JSON.parse(output).error).toMatchObject({
+      message: "outer",
+      cause: { message: "inner", cause: "[Circular]" },
+    });
+    expect(
+      JSON.parse(String(consoleError.mock.calls[1]![0])).error.cause
+    ).toEqual({ self: "[Circular]" });
+    consoleError.mockRestore();
   });
 });

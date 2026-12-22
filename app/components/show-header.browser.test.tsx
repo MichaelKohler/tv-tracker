@@ -110,6 +110,23 @@ describe("ShowHeader", () => {
       .not.toBeInTheDocument();
   });
 
+  it("renders a rating of 0 instead of a bare 0", async () => {
+    await render(
+      <ShowHeader
+        now={new Date()}
+        show={{ ...show, rating: 0 }}
+        watchedEpisodes={[]}
+        ignoredEpisodes={[]}
+        features={{
+          markAllAsWatched: true,
+          archive: true,
+        }}
+      />
+    );
+
+    await expect.element(page.getByText(/Rating:\s*0/)).toBeInTheDocument();
+  });
+
   it("renders watch count correctly", async () => {
     await render(
       <ShowHeader

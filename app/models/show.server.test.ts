@@ -22,6 +22,7 @@ import {
   fetchSearchResults,
   fetchShowWithEmbededEpisodes,
 } from "./maze.server";
+import { Prisma } from "../prisma-client.server";
 import { prisma } from "../db.server";
 
 vi.mock("../db.server");
@@ -495,7 +496,19 @@ describe("Show Model", () => {
   });
 
   it("removeShowFromUser should remove show and episodes", async () => {
+    vi.mocked(prisma.showOnUser.deleteMany).mockReturnValue(
+      "deleteShowOnUser" as never
+    );
+    vi.mocked(prisma.episodeOnUser.deleteMany).mockReturnValue(
+      "deleteEpisodesOnUser" as never
+    );
+
     await removeShowFromUser({ userId: "userId", showId: "showId" });
+
+    expect(prisma.$transaction).toHaveBeenCalledWith([
+      "deleteShowOnUser",
+      "deleteEpisodesOnUser",
+    ]);
     expect(prisma.showOnUser.deleteMany).toHaveBeenCalledWith({
       where: {
         showId: "showId",
@@ -802,6 +815,72 @@ describe("Show Model", () => {
 
     await addShow("userId", SHOW.mazeId);
     expect(prisma.showOnUser.create).not.toHaveBeenCalled();
+  });
+
+  describe("addShow when another request adds the same show concurrently", () => {
+    const uniqueConstraintError = new Prisma.PrismaClientKnownRequestError(
+      "Unique constraint failed",
+      { code: "P2002", clientVersion: "test" }
+    );
+
+    beforeEach(() => {
+      vi.mocked(fetchShowWithEmbededEpisodes).mockResolvedValue({
+        id: 1,
+        name: "Name",
+        premiered: null,
+        ended: null,
+        status: "Running",
+        rating: {
+          average: null,
+        },
+        image: null,
+        summary: null,
+      });
+      vi.mocked(prisma.show.create).mockRejectedValue(uniqueConstraintError);
+    });
+
+    it("connects the user to the show the other request created", async () => {
+      vi.mocked(prisma.show.findFirst)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(SHOW);
+      vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue(null);
+
+      await expect(addShow("userId", "maze1")).resolves.toEqual({});
+      expect(prisma.showOnUser.create).toHaveBeenCalledWith({
+        data: {
+          showId: SHOW.id,
+          userId: "userId",
+        },
+      });
+    });
+
+    it("succeeds when the same user connected the show concurrently", async () => {
+      vi.mocked(prisma.show.findFirst)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(SHOW);
+      vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.showOnUser.create).mockRejectedValue(
+        uniqueConstraintError
+      );
+
+      await expect(addShow("userId", "maze1")).resolves.toEqual({});
+    });
+
+    it("rethrows when the conflicting show cannot be found", async () => {
+      vi.mocked(prisma.show.findFirst).mockResolvedValue(null);
+
+      await expect(addShow("userId", "maze1")).rejects.toBe(
+        uniqueConstraintError
+      );
+    });
+  });
+
+  it("addShow should rethrow connection errors other than a duplicate", async () => {
+    vi.mocked(prisma.show.findFirst).mockResolvedValue(SHOW);
+    vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.showOnUser.create).mockRejectedValue(new Error("DB_DOWN"));
+
+    await expect(addShow("userId", SHOW.mazeId)).rejects.toThrow("DB_DOWN");
   });
 
   it("archiveShowOnUser should archive show", async () => {

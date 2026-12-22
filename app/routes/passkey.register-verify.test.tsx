@@ -19,6 +19,7 @@ import {
 import { userHasPassword, verifyLogin } from "../models/user.server";
 import type { User } from "../models/user.server";
 import { action } from "./passkey.register-verify";
+import { assertIsDataWithResponseInit } from "../test-utils";
 import { clearRateLimitStore } from "../rate-limiter.server";
 import { sendPasskeyCreatedMail } from "../models/mail.server";
 
@@ -135,6 +136,27 @@ describe("Passkey Register Verify Route", () => {
     } as ActionFunctionArgs);
 
     expect(response.data).toEqual({ error: "No challenge found" });
+  });
+
+  it("should return 400 for a malformed JSON body", async () => {
+    vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
+
+    const request = new Request(
+      "http://localhost:3000/passkey/register-verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{not json",
+      }
+    );
+
+    const response = await action({
+      request,
+    } as ActionFunctionArgs);
+
+    assertIsDataWithResponseInit(response);
+    expect(response.init?.status).toBe(400);
+    expect(response.data).toEqual({ error: "Invalid request body" });
   });
 
   it("should return error if name is missing", async () => {

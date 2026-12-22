@@ -74,6 +74,25 @@ describe("ShowResult", () => {
       .not.toBeInTheDocument();
   });
 
+  it("renders a rating of 0 instead of a bare 0", async () => {
+    await render(
+      <ShowResult show={{ ...show, rating: 0 }} features={{ addShow: true }} />
+    );
+
+    await expect.element(page.getByText(/Rating:\s*0/)).toBeInTheDocument();
+  });
+
+  it("does not render a rating for a show without one", async () => {
+    await render(
+      <ShowResult
+        show={{ ...show, rating: null }}
+        features={{ addShow: true }}
+      />
+    );
+
+    await expect.element(page.getByText("Rating:")).not.toBeInTheDocument();
+  });
+
   it("does not render add show button with feature disabled", async () => {
     await render(<ShowResult show={show} features={{ addShow: false }} />);
 

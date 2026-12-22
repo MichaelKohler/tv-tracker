@@ -25,6 +25,7 @@ import {
 import { userHasPassword, verifyLogin } from "../models/user.server";
 import { checkPasswordAttemptLimit } from "../rate-limiter.server";
 import { logInfo } from "../logger.server";
+import { readJsonObject } from "../json-body.server";
 import { sendPasskeyCreatedMail } from "../models/mail.server";
 
 export const action = withRequestContext(
@@ -50,7 +51,12 @@ export const action = withRequestContext(
       return data({ error: "No challenge found" }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = await readJsonObject(request);
+
+    if (!body) {
+      return data({ error: "Invalid request body" }, { status: 400 });
+    }
+
     const { credential, name, password, passkeyCredential } = body as {
       credential: RegistrationResponseJSON & ServerRegistrationResponseJSON;
       name: string;

@@ -309,7 +309,7 @@ export default function Join() {
         </p>
         <button
           type="submit"
-          className="w-full rounded bg-mk px-4 py-2 text-white hover:mk-tertiary focus:mk-tertiary"
+          className="w-full rounded bg-mk px-4 py-2 text-white hover:bg-mk-tertiary focus:bg-mk-tertiary"
           disabled={!!navigation.formData}
         >
           {navigation.formData ? "Creating Account..." : "Create Account"}

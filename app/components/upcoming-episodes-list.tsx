@@ -63,14 +63,14 @@ export default function UpcomingEpisodesList({ episodes, showStats }: Props) {
               </div>
             </>
           )}
-          <div className="mt-4 flex flex-wrap gap-4">
+          <ul className="mt-4 flex flex-wrap gap-4">
             {(showStats
               ? (episodes[month] as WatchedEpisodes).episodes
               : (episodes[month] as EpisodeWithShow[])
             ).map((episode) => (
               <EpisodeCard key={episode.id} episode={episode} />
             ))}
-          </div>
+          </ul>
         </div>
       ))}
     </div>

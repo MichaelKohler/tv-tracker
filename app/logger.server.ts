@@ -23,14 +23,18 @@ interface ErrorDetails {
   cause?: unknown;
 }
 
-function formatError(error: unknown): ErrorDetails {
+function formatError(
+  error: unknown,
+  seenErrors: Set<Error> = new Set()
+): ErrorDetails {
   if (error instanceof Error) {
+    seenErrors.add(error);
     const details: ErrorDetails = {
       message: error.message,
       stack: error.stack,
     };
     if ("cause" in error) {
-      details.cause = error.cause;
+      details.cause = formatCause(error.cause, seenErrors);
     }
     return details;
   }
@@ -38,6 +42,44 @@ function formatError(error: unknown): ErrorDetails {
   return {
     message: String(error),
   };
+}
+
+function formatCause(cause: unknown, seenErrors: Set<Error>): unknown {
+  if (!(cause instanceof Error)) {
+    return cause;
+  }
+  if (seenErrors.has(cause)) {
+    return "[Circular]";
+  }
+  return formatError(cause, seenErrors);
+}
+
+export function serializeLogData(logData: unknown): string {
+  const ancestors: unknown[] = [];
+
+  try {
+    return JSON.stringify(logData, function (this: unknown, _key, value) {
+      if (typeof value === "bigint") {
+        return value.toString();
+      }
+      if (typeof value !== "object" || value === null) {
+        return value;
+      }
+      while (ancestors.length > 0 && ancestors.at(-1) !== this) {
+        ancestors.pop();
+      }
+      if (ancestors.includes(value)) {
+        return "[Circular]";
+      }
+      ancestors.push(value);
+      return value;
+    });
+  } catch (error) {
+    return JSON.stringify({
+      message: "Failed to serialize log data",
+      error: String(error),
+    });
+  }
 }
 
 export function logError(
@@ -61,7 +103,7 @@ export function logError(
     ...(error ? { error: formatError(error) } : {}),
   };
 
-  console.error(JSON.stringify(logData, null, 2));
+  console.error(serializeLogData(logData));
 }
 
 export function logInfo(message: string, context: LogContext = {}): void {
@@ -80,5 +122,5 @@ export function logInfo(message: string, context: LogContext = {}): void {
     context,
   };
 
-  console.log(JSON.stringify(logData, null, 2));
+  console.log(serializeLogData(logData));
 }
