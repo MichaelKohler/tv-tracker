@@ -132,18 +132,16 @@ describe("Episode Model", () => {
   });
 
   it("getRecentlyWatchedEpisodes should be called with correct params", async () => {
-    const fromDate = new Date();
-    fromDate.setDate(1);
-    fromDate.setMonth(fromDate.getMonth() - 11);
-    fromDate.setHours(0, 0, 0, 0);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T10:00:00Z"));
 
     prisma.episodeOnUser.findMany.mockResolvedValue([]);
     await getRecentlyWatchedEpisodes("1");
     expect(prisma.episodeOnUser.findMany).toHaveBeenCalledWith({
       where: {
         createdAt: {
-          lt: expect.any(Date),
-          gte: fromDate,
+          lt: new Date("2026-12-22T10:00:00Z"),
+          gte: new Date("2026-01-01T00:00:00Z"),
         },
         userId: "1",
         ignored: false,
@@ -172,21 +170,21 @@ describe("Episode Model", () => {
       orderBy: {
         createdAt: "desc",
       },
-      take: 50,
-      skip: 0,
     });
+
+    vi.useRealTimers();
   });
 
   it("getRecentlyWatchedEpisodes should start the window on the first of the month 11 months ago on the 31st", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 9, 31, 12));
+    vi.setSystemTime(new Date("2026-10-31T12:00:00Z"));
 
     prisma.episodeOnUser.findMany.mockResolvedValue([]);
     await getRecentlyWatchedEpisodes("1");
 
     const [query] = vi.mocked(prisma.episodeOnUser.findMany).mock.lastCall!;
     expect(query?.where?.createdAt).toMatchObject({
-      gte: new Date(2025, 10, 1),
+      gte: new Date("2025-11-01T00:00:00Z"),
     });
 
     vi.useRealTimers();
@@ -470,6 +468,7 @@ describe("Episode Model", () => {
     const stats = await getLast12MonthsStats("userId");
     expect(stats).toHaveLength(1);
     expect(stats[0]).toEqual({
+      monthKey: "2023-06",
       month: "June 2023",
       episodes: 2,
       runtime: 75,
@@ -488,16 +487,16 @@ describe("Episode Model", () => {
     expect(query).not.toHaveProperty("take");
   });
 
-  it("getLast12MonthsStats should start the window on the first of the same month last year on a leap day", async () => {
+  it("getLast12MonthsStats should cover 12 calendar months including the current one on a leap day", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2028, 1, 29, 12));
+    vi.setSystemTime(new Date("2028-02-29T12:00:00Z"));
 
     vi.mocked(prisma.episodeOnUser.findMany).mockResolvedValue([]);
     await getLast12MonthsStats("userId");
 
     const [query] = vi.mocked(prisma.episodeOnUser.findMany).mock.lastCall!;
     expect(query?.where?.createdAt).toMatchObject({
-      gte: new Date(2027, 1, 1),
+      gte: new Date("2027-03-01T00:00:00Z"),
     });
 
     vi.useRealTimers();
@@ -557,6 +556,7 @@ describe("Episode Model", () => {
 
     expect(jan2026Stats).toBeDefined();
     expect(jan2026Stats).toEqual({
+      monthKey: "2026-01",
       month: "January 2026",
       episodes: 2,
       runtime: 105,
@@ -565,6 +565,7 @@ describe("Episode Model", () => {
 
     expect(dec2025Stats).toBeDefined();
     expect(dec2025Stats).toEqual({
+      monthKey: "2025-12",
       month: "December 2025",
       episodes: 1,
       runtime: 30,

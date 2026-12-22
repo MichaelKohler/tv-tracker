@@ -8,7 +8,10 @@ import {
   YAxis,
 } from "recharts";
 
+import { formatMonthKeyLabel, formatMonthKeyShort } from "../months";
+
 interface MonthlyStats {
+  monthKey: string;
   month: string;
   episodes: number;
   runtime: number;
@@ -22,22 +25,6 @@ interface MonthlyEpisodesChartProps {
 export default function MonthlyEpisodesChart({
   data,
 }: MonthlyEpisodesChartProps) {
-  // Transform data to better format for chart and sort chronologically
-  const chartData = data
-    .map((item) => ({
-      ...item,
-      // Extract month/year for better sorting
-      monthYear: item.month,
-      // Create a short month format for better display
-      shortMonth: item.month.split(" ")[0].substring(0, 3),
-    }))
-    .sort((a, b) => {
-      // Sort by date (month/year)
-      const dateA = new Date(a.month);
-      const dateB = new Date(b.month);
-      return dateA.getTime() - dateB.getTime();
-    });
-
   if (data.length === 0) {
     return null;
   }
@@ -48,7 +35,7 @@ export default function MonthlyEpisodesChart({
       <div className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
-            data={chartData}
+            data={data}
             margin={{
               top: 5,
               right: 30,
@@ -58,7 +45,8 @@ export default function MonthlyEpisodesChart({
           >
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis
-              dataKey="shortMonth"
+              dataKey="monthKey"
+              tickFormatter={formatMonthKeyShort}
               tick={{ fontSize: 12 }}
               interval={0}
               angle={-45}
@@ -67,10 +55,9 @@ export default function MonthlyEpisodesChart({
             />
             <YAxis tick={{ fontSize: 12 }} />
             <Tooltip
-              labelFormatter={(label) => {
-                const item = chartData.find((d) => d.shortMonth === label);
-                return item ? item.monthYear : label;
-              }}
+              labelFormatter={(label) =>
+                typeof label === "string" ? formatMonthKeyLabel(label) : label
+              }
               formatter={(value, name) => [
                 value,
                 name === "episodes" ? "Episodes" : name,

@@ -139,14 +139,34 @@ describe("TVRecent", () => {
         params: {},
       });
 
-      const month = MOCK_DATE.toLocaleString("default", {
-        month: "long",
-        year: "numeric",
+      expect(result.features.recentlyWatchedRoute).toBe(true);
+      expect(Object.keys(result.episodes)).toStrictEqual(["January 2024"]);
+      expect(result.episodes["January 2024"].episodes[0].name).toBe(
+        "Test Episode 1"
+      );
+      expect(getRecentlyWatchedEpisodes).toHaveBeenCalledWith("123");
+    });
+
+    it("should count every episode of a month and group by UTC month", async () => {
+      const lateJanuary = new Date("2024-01-31T23:30:00Z");
+      const manyEpisodes = Array.from({ length: 250 }, (_, index) => ({
+        ...mockEpisodes[0],
+        id: String(index),
+        date: lateJanuary,
+      }));
+      vi.mocked(getRecentlyWatchedEpisodes).mockResolvedValue(manyEpisodes);
+
+      const result = await loader({
+        request: new Request("http://localhost:8080/tv/recent"),
+        context: new RouterContextProvider(),
+        url: new URL("http://localhost"),
+        pattern: "",
+        params: {},
       });
 
-      expect(result.features.recentlyWatchedRoute).toBe(true);
-      expect(Object.keys(result.episodes).length).toBe(1);
-      expect(result.episodes[month].episodes[0].name).toBe("Test Episode 1");
+      expect(Object.keys(result.episodes)).toStrictEqual(["January 2024"]);
+      expect(result.episodes["January 2024"].episodeCount).toBe(250);
+      expect(result.episodes["January 2024"].totalRuntime).toBe(250 * 60);
     });
 
     it("should return empty episodes when feature is disabled", async () => {
