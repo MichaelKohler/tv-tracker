@@ -7,18 +7,21 @@ import { VisualTestContainer } from "./visual-test-helper";
 
 const mockData = [
   {
-    month: "January 2025",
-    episodes: 15,
-    runtime: 750,
-    showCount: 5,
-  },
-  {
+    monthKey: "2024-12",
     month: "December 2024",
     episodes: 8,
     runtime: 400,
     showCount: 3,
   },
   {
+    monthKey: "2025-01",
+    month: "January 2025",
+    episodes: 15,
+    runtime: 750,
+    showCount: 5,
+  },
+  {
+    monthKey: "2025-02",
     month: "February 2025",
     episodes: 12,
     runtime: 600,

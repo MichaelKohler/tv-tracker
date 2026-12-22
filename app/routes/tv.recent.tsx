@@ -4,6 +4,7 @@ import { withRequestContext } from "../request-handler.server";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import UpcomingEpisodesList from "../components/upcoming-episodes-list";
+import { formatMonthLabel } from "../months";
 import { getRecentlyWatchedEpisodes } from "../models/episode.server";
 import { logInfo } from "../logger.server";
 import { requireUserId } from "../session.server";
@@ -26,7 +27,7 @@ export const loader = withRequestContext(
 
     const userId = await requireUserId(request);
     logInfo("TV recent episodes page accessed", {});
-    const episodes = await getRecentlyWatchedEpisodes(userId, 200);
+    const episodes = await getRecentlyWatchedEpisodes(userId);
 
     const groupedEpisodes = episodes.reduce(
       (
@@ -41,10 +42,7 @@ export const loader = withRequestContext(
         >,
         episode: (typeof episodes)[number]
       ) => {
-        const month = new Date(episode.date).toLocaleString("default", {
-          month: "long",
-          year: "numeric",
-        });
+        const month = formatMonthLabel(new Date(episode.date));
 
         if (!acc[month]) {
           acc[month] = {

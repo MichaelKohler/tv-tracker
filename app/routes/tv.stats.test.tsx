@@ -108,6 +108,7 @@ describe("TVStats Route", () => {
       archivedShowsCount: 2,
       last12MonthsStats: [
         {
+          monthKey: "2023-06",
           month: "June 2023",
           episodes: 12, // Changed from 10 to avoid duplication
           runtime: 300,

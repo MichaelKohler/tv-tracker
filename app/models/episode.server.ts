@@ -1,5 +1,10 @@
 import type { Episode, Show, User } from "@prisma/client";
 
+import {
+  formatMonthKeyLabel,
+  getMonthKey,
+  getWatchHistoryStart,
+} from "../months";
 import { prisma } from "../db.server";
 
 async function verifyUserOwnsShow({
@@ -88,20 +93,14 @@ export async function getUpcomingEpisodes(userId: User["id"]) {
   return upcomingEpisodes;
 }
 
-export async function getRecentlyWatchedEpisodes(
-  userId: User["id"],
-  limit = 50,
-  offset = 0
-) {
-  const fromDate = new Date();
-  fromDate.setDate(1);
-  fromDate.setMonth(fromDate.getMonth() - 11);
-  fromDate.setHours(0, 0, 0, 0);
+export async function getRecentlyWatchedEpisodes(userId: User["id"]) {
+  const now = new Date();
+  const fromDate = getWatchHistoryStart(now);
 
   const recentlyWatchedEpisodes = await prisma.episodeOnUser.findMany({
     where: {
       createdAt: {
-        lt: new Date(),
+        lt: now,
         gte: fromDate,
       },
       userId,
@@ -131,8 +130,6 @@ export async function getRecentlyWatchedEpisodes(
     orderBy: {
       createdAt: "desc",
     },
-    take: limit,
-    skip: offset,
   });
 
   const recentlyWatchedEpisodeList = recentlyWatchedEpisodes.map(
@@ -459,17 +456,14 @@ export async function getUnwatchedEpisodesCountForUser(userId: User["id"]) {
 }
 
 export async function getLast12MonthsStats(userId: User["id"]) {
-  const twelveMonthsAgo = new Date();
-  twelveMonthsAgo.setDate(1);
-  twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
-  twelveMonthsAgo.setHours(0, 0, 0, 0);
+  const fromDate = getWatchHistoryStart(new Date());
 
   const watchedEpisodes = await prisma.episodeOnUser.findMany({
     where: {
       userId,
       ignored: false,
       createdAt: {
-        gte: twelveMonthsAgo,
+        gte: fromDate,
       },
     },
     select: {
@@ -487,17 +481,13 @@ export async function getLast12MonthsStats(userId: User["id"]) {
     },
   });
 
-  // Group by month
   const monthlyStats = new Map<
     string,
     { episodes: number; runtime: number; shows: Set<string> }
   >();
 
   watchedEpisodes.forEach((episodeOnUser: (typeof watchedEpisodes)[number]) => {
-    const monthKey = episodeOnUser.createdAt.toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric",
-    });
+    const monthKey = getMonthKey(episodeOnUser.createdAt);
 
     const existing = monthlyStats.get(monthKey) || {
       episodes: 0,
@@ -512,10 +502,10 @@ export async function getLast12MonthsStats(userId: User["id"]) {
     monthlyStats.set(monthKey, existing);
   });
 
-  // Convert to array and format
   const monthlyStatsArray = Array.from(monthlyStats.entries()).map(
-    ([month, stats]) => ({
-      month,
+    ([monthKey, stats]) => ({
+      monthKey,
+      month: formatMonthKeyLabel(monthKey),
       episodes: stats.episodes,
       runtime: stats.runtime,
       showCount: stats.shows.size,

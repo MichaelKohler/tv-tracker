@@ -188,9 +188,7 @@ export default function TVStats() {
 
       {/* Last 12 Months */}
       <div className="mt-12">
-        <h2 className="mb-4 font-title text-3xl">
-          Last 12 Months (or last 1000 episodes)
-        </h2>
+        <h2 className="mb-4 font-title text-3xl">Last 12 Months</h2>
 
         {/* Chart */}
         {last12MonthsStats.length > 0 && (
@@ -206,7 +204,7 @@ export default function TVStats() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {last12MonthsStats.toReversed().map((month) => (
                 <div
-                  key={month.month}
+                  key={month.monthKey}
                   className="rounded-lg border border-mklight-100 bg-white p-4 shadow-sm"
                 >
                   <h4 className="font-semibold text-mk">{month.month}</h4>
