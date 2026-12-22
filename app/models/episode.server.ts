@@ -26,6 +26,30 @@ async function verifyUserOwnsShow({
   }
 }
 
+async function verifyEpisodeBelongsToShow({
+  episodeId,
+  showId,
+}: {
+  episodeId: Episode["id"];
+  showId: Show["id"];
+}) {
+  const episode = await prisma.episode.findFirst({
+    where: {
+      id: episodeId,
+      showId,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!episode) {
+    throw new Response("Not Found", {
+      status: 404,
+    });
+  }
+}
+
 export async function getEpisodeByShowIdAndNumbers({
   showId,
   season,
@@ -156,6 +180,7 @@ export async function markEpisodeAsWatched({
   showId: Show["id"];
 }) {
   await verifyUserOwnsShow({ userId, showId });
+  await verifyEpisodeBelongsToShow({ episodeId, showId });
 
   await prisma.episodeOnUser.upsert({
     where: {
@@ -218,6 +243,7 @@ export async function markEpisodeAsIgnored({
   showId: Show["id"];
 }) {
   await verifyUserOwnsShow({ userId, showId });
+  await verifyEpisodeBelongsToShow({ episodeId, showId });
 
   await prisma.episodeOnUser.upsert({
     where: {
