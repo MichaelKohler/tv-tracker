@@ -461,6 +461,20 @@ describe("Account Route", () => {
       );
     });
 
+    it("refuses to delete a passkey that became the last credential", async () => {
+      vi.mocked(verifyLogin).mockResolvedValue({ id: "123" } as never);
+      vi.mocked(deletePasskey).mockRejectedValue(new Error("LAST_CREDENTIAL"));
+
+      const response = await action(
+        routeArgs(deletePasskeyRequest({ password: "correct" }))
+      );
+
+      expect(response.init?.status).toBe(400);
+      expect(response.data.errors.passkey).toBe(
+        "Cannot delete your only passkey without a password set"
+      );
+    });
+
     it("does not accept a password in place of a passkey without a password", async () => {
       vi.mocked(userHasPassword).mockResolvedValue(false);
       vi.mocked(getPasskeysByUserId).mockResolvedValue([

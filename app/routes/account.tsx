@@ -4,6 +4,13 @@ import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import {
+  LAST_CREDENTIAL_ERROR,
+  deletePasskey,
+  getPasskeysByUserId,
+  updatePasskeyName,
+  verifyPasskeyAuthentication,
+} from "../models/passkey.server";
+import {
   changePassword,
   removePassword,
   resetPlexToken,
@@ -19,12 +26,6 @@ import {
   requireUser,
   sessionStorage,
 } from "../session.server";
-import {
-  deletePasskey,
-  getPasskeysByUserId,
-  updatePasskeyName,
-  verifyPasskeyAuthentication,
-} from "../models/passkey.server";
 import { logError, logInfo } from "../logger.server";
 import { DeleteAccount } from "../components/delete-account";
 import { LogoutAllDevices } from "../components/logout-all-devices";
@@ -365,6 +366,21 @@ export const action = withRequestContext(
         await deletePasskey(passkeyId, user.id, rotation.replacementSession);
       } catch (error) {
         await logoutIfSessionWasRevoked(request, error);
+
+        if (error instanceof Error && error.message === LAST_CREDENTIAL_ERROR) {
+          return data(
+            {
+              errors: {
+                ...errors,
+                passkey:
+                  "Cannot delete your only passkey without a password set",
+              },
+              done: false,
+            },
+            { status: 400, headers }
+          );
+        }
+
         return data(
           {
             errors: { ...errors, passkey: "Failed to delete passkey" },
