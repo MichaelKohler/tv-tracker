@@ -1,8 +1,11 @@
 import type { Show } from "@prisma/client";
+import type { TVMazeShowResponse } from "../app/types/tvmaze";
 
 import { FLAGS, evaluateBooleanFromScripts } from "../app/flags.server";
 import { getAllRunningShowIds, prepareShow } from "../app/models/show.server";
+import { processEach, reportFailures } from "../app/models/batch-job.server";
 import { TV_GET_API_PREFIX } from "../app/constants";
+import { fetchJSONWithRateLimitRetry } from "../app/models/maze.server";
 import { prisma } from "../app/db.server";
 
 async function update() {
@@ -20,24 +23,22 @@ async function update() {
   const showsToUpdate = await getAllRunningShowIds();
   console.log(`Found ${showsToUpdate.length} shows to update`, showsToUpdate);
 
-  for (const id of showsToUpdate) {
-    console.log("-----------------------");
-    console.log(`Triggering update of ${id}`);
+  const failures = await processEach(
+    showsToUpdate,
+    (id) => `mazeId ${id}`,
+    updateEpisodes
+  );
 
-    await updateEpisodes(id);
-
-    console.log(`Finished update of ${id}`);
+  if (reportFailures(failures, showsToUpdate.length)) {
+    process.exit(1);
   }
 }
 
 async function updateEpisodes(showId: Show["mazeId"]) {
   console.log(`Fetching mazeId ${showId}`);
-  const showResult = await fetchShowWithEpisodes(showId);
-
-  if (!showResult) {
-    throw new Error("SHOW_NOT_FOUND");
-  }
-
+  const showResult = await fetchJSONWithRateLimitRetry<TVMazeShowResponse>(
+    `${TV_GET_API_PREFIX}${showId}?&embed=episodes`
+  );
   const { episodes } = prepareShow(showResult);
 
   const existingShow = await prisma.show.findFirst({
@@ -87,35 +88,6 @@ async function updateEpisodes(showId: Show["mazeId"]) {
         showId: existingShow.id,
       },
     });
-  }
-}
-
-async function fetchShowWithEpisodes(showId: string) {
-  try {
-    const response = await fetch(
-      `${TV_GET_API_PREFIX}${showId}?&embed=episodes`
-    );
-
-    if (response.status === 429) {
-      console.error("Rate limited, waiting 5 seconds..");
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      return await fetchShowWithEpisodes(showId);
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        `Failed to fetch show with episodes: ${response.statusText}`
-      );
-    }
-
-    return await response.json();
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (error: any) {
-    console.error("Failed to fetch show with episodes", {
-      message: error.message,
-    });
-
-    process.exit(1);
   }
 }
 

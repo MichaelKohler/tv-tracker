@@ -1,5 +1,6 @@
 import {
   TVMazeAPIError,
+  fetchJSONWithRateLimitRetry,
   fetchSearchResults,
   fetchShowWithEmbededEpisodes,
 } from "./maze.server";
@@ -362,6 +363,100 @@ describe("maze.server", () => {
         expect.stringContaining(
           'Invalid response format for search query "test": expected array'
         )
+      );
+    });
+  });
+
+  describe("fetchJSONWithRateLimitRetry", () => {
+    const url = "https://api.tvmaze.com/episodes/1";
+    const rateLimited = { ok: false, status: 429, statusText: "Too Many" };
+
+    it("returns the parsed JSON body", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 1 }),
+      });
+
+      await expect(fetchJSONWithRateLimitRetry(url)).resolves.toEqual({
+        id: 1,
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("retries after a rate limit and returns the later response", async () => {
+      mockFetch.mockResolvedValueOnce(rateLimited).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 1 }),
+      });
+
+      await expect(
+        fetchJSONWithRateLimitRetry(url, { retryDelayMs: 0 })
+      ).resolves.toEqual({ id: 1 });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives up once the retries are used up", async () => {
+      mockFetch.mockResolvedValue(rateLimited);
+
+      const error: TVMazeAPIError = await fetchJSONWithRateLimitRetry<never>(
+        url,
+        {
+          maxRetries: 2,
+          retryDelayMs: 0,
+        }
+      ).catch((e) => e);
+
+      expect(error).toBeInstanceOf(TVMazeAPIError);
+      expect(error.statusCode).toBe(429);
+      expect(error.message).toContain("Still rate limited after 2 retries");
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it("waits the retry delay between attempts", async () => {
+      vi.useFakeTimers();
+      try {
+        mockFetch.mockResolvedValueOnce(rateLimited).mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ id: 1 }),
+        });
+
+        const result = fetchJSONWithRateLimitRetry(url, { retryDelayMs: 5000 });
+        await vi.advanceTimersByTimeAsync(4999);
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(1);
+        await expect(result).resolves.toEqual({ id: 1 });
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("throws without retrying on a 404", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 404,
+        statusText: "Not Found",
+      });
+
+      const error: TVMazeAPIError = await fetchJSONWithRateLimitRetry<never>(
+        url
+      ).catch((e) => e);
+
+      expect(error).toBeInstanceOf(TVMazeAPIError);
+      expect(error.statusCode).toBe(404);
+      expect(error.message).toContain("404 Not Found");
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("throws on a network failure", async () => {
+      mockFetch.mockRejectedValue(new Error("socket hang up"));
+
+      await expect(fetchJSONWithRateLimitRetry(url)).rejects.toThrow(
+        "Network error while fetching URL"
       );
     });
   });

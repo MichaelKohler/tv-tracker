@@ -1,7 +1,9 @@
-import type { Episode } from "@prisma/client";
+import type { TVMazeEpisodeResponse } from "../app/types/tvmaze";
 
 import { FLAGS, evaluateBooleanFromScripts } from "../app/flags.server";
+import { processEach, reportFailures } from "../app/models/batch-job.server";
 import { TV_EPISODE_API_PREFIX } from "../app/constants";
+import { fetchJSONWithRateLimitRetry } from "../app/models/maze.server";
 import { getEpisodesWithMissingInfo } from "../app/models/episode.server";
 import { htmlToPlainText } from "../app/models/html-entities.server";
 import { prisma } from "../app/db.server";
@@ -23,25 +25,28 @@ async function update() {
     `Found ${episodesToUpdate.length} episodes to potentially update`
   );
 
-  for (const episode of episodesToUpdate) {
-    console.log("-----------------------");
-    console.log(
-      `Triggering update of ${episode.id}, mazeId ${episode.mazeId}, ${episode.show.name} S${episode.season}E${episode.number}`
-    );
+  const failures = await processEach(
+    episodesToUpdate,
+    (episode) =>
+      `${episode.id}, mazeId ${episode.mazeId}, ${episode.show.name} S${episode.season}E${episode.number}`,
+    updateEpisode
+  );
 
-    await updateEpisode(episode);
-
-    console.log(`Finished update of ${episode.id}`);
+  if (reportFailures(failures, episodesToUpdate.length)) {
+    process.exit(1);
   }
 }
 
-async function updateEpisode(episode: Episode) {
-  console.log(`Fetching mazeId ${episode.mazeId}`);
-  const episodeResult = await fetchEpisode(episode.mazeId);
+type EpisodeToUpdate = Awaited<
+  ReturnType<typeof getEpisodesWithMissingInfo>
+>[number];
 
-  if (!episodeResult) {
-    throw new Error("EPISODE_NOT_FOUND");
-  }
+async function updateEpisode(episode: EpisodeToUpdate) {
+  console.log(`Fetching mazeId ${episode.mazeId}`);
+  const episodeResult =
+    await fetchJSONWithRateLimitRetry<TVMazeEpisodeResponse>(
+      `${TV_EPISODE_API_PREFIX}${episode.mazeId}`
+    );
 
   await prisma.episode.update({
     data: {
@@ -54,29 +59,6 @@ async function updateEpisode(episode: Episode) {
       id: episode.id,
     },
   });
-}
-
-async function fetchEpisode(mazeId: string) {
-  try {
-    const response = await fetch(`${TV_EPISODE_API_PREFIX}${mazeId}`);
-
-    if (response.status === 429) {
-      console.error("Rate limited, waiting 5 seconds..");
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      return await fetchEpisode(mazeId);
-    }
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch episode: ${response.statusText}`);
-    }
-
-    return await response.json();
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (error: any) {
-    console.error("Failed to update episode", { message: error.message });
-
-    process.exit(1);
-  }
 }
 
 const { DATABASE_URL } = process.env;
