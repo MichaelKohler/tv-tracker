@@ -21,6 +21,7 @@ interface Props {
     >[];
   };
   watchedEpisodes: Episode["id"][];
+  ignoredEpisodes: Episode["id"][];
   features: {
     markAllAsWatched: boolean;
     archive: boolean;
@@ -41,6 +42,7 @@ function InlineSpinner() {
 export default function ShowHeader({
   show,
   watchedEpisodes,
+  ignoredEpisodes,
   features,
   now,
 }: Props) {
@@ -50,6 +52,10 @@ export default function ShowHeader({
     (episode) => new Date(episode.airDate) < now
   );
   const totalAiredEpisodes = pastEpisodes?.length || 0;
+  const handledEpisodeIds = new Set([...watchedEpisodes, ...ignoredEpisodes]);
+  const hasUnhandledAiredEpisodes =
+    pastEpisodes?.some((episode) => !handledEpisodeIds.has(episode.id)) ??
+    false;
 
   return (
     <div className="mt-8 flex flex-col md:flex-row">
@@ -89,25 +95,22 @@ export default function ShowHeader({
               <strong>Rating:</strong> {show.rating}
             </p>
           )}
-          {features.markAllAsWatched &&
-            show.episodes &&
-            show.episodes.length > 0 &&
-            show.episodes.length !== watchedEpisodes.length && (
-              <Form method="post">
-                <input type="hidden" name="intent" value="MARK_ALL_WATCHED" />
-                <input type="hidden" name="showId" value={show.id} />
-                <button
-                  type="submit"
-                  disabled={!!navigation.formData}
-                  className="mt-4 flex items-center gap-2 rounded bg-mk px-4 py-2 text-white hover:bg-mk-tertiary active:bg-mk-tertiary disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {submissionIntent === "MARK_ALL_WATCHED" ? (
-                    <InlineSpinner />
-                  ) : null}
-                  Mark all aired episodes as watched
-                </button>
-              </Form>
-            )}
+          {features.markAllAsWatched && hasUnhandledAiredEpisodes && (
+            <Form method="post">
+              <input type="hidden" name="intent" value="MARK_ALL_WATCHED" />
+              <input type="hidden" name="showId" value={show.id} />
+              <button
+                type="submit"
+                disabled={!!navigation.formData}
+                className="mt-4 flex items-center gap-2 rounded bg-mk px-4 py-2 text-white hover:bg-mk-tertiary active:bg-mk-tertiary disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {submissionIntent === "MARK_ALL_WATCHED" ? (
+                  <InlineSpinner />
+                ) : null}
+                Mark all aired episodes as watched
+              </button>
+            </Form>
+          )}
           {features.archive && !show.archived && (
             <Form method="post">
               <input type="hidden" name="intent" value="ARCHIVE" />

@@ -56,6 +56,7 @@ describe("ShowHeader", () => {
           now={new Date()}
           show={show}
           watchedEpisodes={[]}
+          ignoredEpisodes={[]}
           features={{ markAllAsWatched: true, archive: true }}
         />
       </VisualTestContainer>
@@ -92,6 +93,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={{ ...show, premiered: null }}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{
           markAllAsWatched: true,
           archive: true,
@@ -114,6 +116,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={show}
         watchedEpisodes={["1"]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -129,6 +132,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={showWithoutEpisodes}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -144,6 +148,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={show}
         watchedEpisodes={["1", "2"]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -151,6 +156,66 @@ describe("ShowHeader", () => {
     await expect
       .element(page.getByText("Mark all aired episodes as watched"))
       .not.toBeInTheDocument();
+  });
+
+  it("does not render mark all button if all aired episodes are watched and others are upcoming", async () => {
+    await render(
+      <ShowHeader
+        now={new Date("2010-01-01")}
+        show={{
+          ...show,
+          episodes: [
+            { ...testEpisode, airDate: new Date("2000-01-01") },
+            { ...testEpisode2, airDate: new Date("2020-01-01") },
+          ],
+        }}
+        watchedEpisodes={[testEpisode.id]}
+        ignoredEpisodes={[]}
+        features={{ markAllAsWatched: true, archive: true }}
+      />
+    );
+
+    await expect
+      .element(page.getByText("Mark all aired episodes as watched"))
+      .not.toBeInTheDocument();
+  });
+
+  it("does not render mark all button if remaining aired episodes are ignored", async () => {
+    await render(
+      <ShowHeader
+        now={new Date()}
+        show={show}
+        watchedEpisodes={[testEpisode.id]}
+        ignoredEpisodes={[testEpisode2.id]}
+        features={{ markAllAsWatched: true, archive: true }}
+      />
+    );
+
+    await expect
+      .element(page.getByText("Mark all aired episodes as watched"))
+      .not.toBeInTheDocument();
+  });
+
+  it("renders mark all button if an aired episode is neither watched nor ignored", async () => {
+    await render(
+      <ShowHeader
+        now={new Date("2010-01-01")}
+        show={{
+          ...show,
+          episodes: [
+            { ...testEpisode, airDate: new Date("2000-01-01") },
+            { ...testEpisode2, airDate: new Date("2020-01-01") },
+          ],
+        }}
+        watchedEpisodes={[]}
+        ignoredEpisodes={[testEpisode2.id]}
+        features={{ markAllAsWatched: true, archive: true }}
+      />
+    );
+
+    await expect
+      .element(page.getByText("Mark all aired episodes as watched"))
+      .toBeInTheDocument();
   });
 
   it("renders archive button if not archived", async () => {
@@ -164,6 +229,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={notArchivedShow}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -182,6 +248,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={archivedShow}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -199,6 +266,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={show}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -221,6 +289,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={show}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -243,6 +312,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={show}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
@@ -264,6 +334,7 @@ describe("ShowHeader", () => {
         now={new Date()}
         show={archivedShow}
         watchedEpisodes={[]}
+        ignoredEpisodes={[]}
         features={{ markAllAsWatched: true, archive: true }}
       />
     );
