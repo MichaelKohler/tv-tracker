@@ -11,8 +11,8 @@ import {
   verifyLogin,
 } from "../models/user.server";
 import {
-  clearPasskeyChallenge,
-  getPasskeyChallenge,
+  clearPasskeyReauthChallenge,
+  getPasskeyReauthChallenge,
   logout,
   logoutAllDevices,
   prepareSessionRotation,
@@ -100,7 +100,7 @@ async function verifyPasskeyCredential(
   credentialJSON: AuthenticationResponseJSON,
   userId: string
 ): Promise<{ success: boolean; error?: string }> {
-  const challenge = await getPasskeyChallenge(request);
+  const challenge = await getPasskeyReauthChallenge(request);
 
   if (!challenge) {
     return { success: false, error: "No challenge found" };
@@ -116,7 +116,7 @@ async function logoutIfSessionWasRevoked(request: Request, error: unknown) {
 }
 
 async function getClearedChallengeHeaders(request: Request) {
-  const session = await clearPasskeyChallenge(request);
+  const session = await clearPasskeyReauthChallenge(request);
   return { "Set-Cookie": await sessionStorage.commitSession(session) };
 }
 
