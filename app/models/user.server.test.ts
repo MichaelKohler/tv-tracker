@@ -600,6 +600,9 @@ describe("User Model", () => {
 
     await removePassword("123", REPLACEMENT_SESSION);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.user.findUnique.mock.invocationCallOrder[0]
+    );
     expect(prisma.passwordReset.deleteMany).toHaveBeenCalledWith({
       where: { userId: "123" },
     });
@@ -671,5 +674,7 @@ describe("User Model", () => {
       "message",
       expect.stringContaining("NEED_PASSKEY_BEFORE_REMOVAL")
     );
+    expect(prisma.password.delete).not.toHaveBeenCalled();
+    expect(prisma.session.deleteMany).not.toHaveBeenCalled();
   });
 });

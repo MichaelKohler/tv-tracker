@@ -197,24 +197,25 @@ export async function removePassword(
   userId: User["id"],
   replacementSession: ReplacementSession
 ) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { password: true, passkeys: true },
-  });
-
-  if (!user) {
-    throw new Error("USER_NOT_FOUND");
-  }
-
-  if (!user.password) {
-    throw new Error("NO_PASSWORD_TO_REMOVE");
-  }
-
-  if (user.passkeys.length === 0) {
-    throw new Error("NEED_PASSKEY_BEFORE_REMOVAL");
-  }
-
   await prisma.$transaction(async (transaction: Prisma.TransactionClient) => {
+    await lockUser(transaction, userId);
+    const user = await transaction.user.findUnique({
+      where: { id: userId },
+      include: { password: true, passkeys: { select: { id: true } } },
+    });
+
+    if (!user) {
+      throw new Error("USER_NOT_FOUND");
+    }
+
+    if (!user.password) {
+      throw new Error("NO_PASSWORD_TO_REMOVE");
+    }
+
+    if (user.passkeys.length === 0) {
+      throw new Error("NEED_PASSKEY_BEFORE_REMOVAL");
+    }
+
     await revokePasswordResets(transaction, userId);
     await revokeUserSessions(transaction, userId, replacementSession);
     await transaction.password.delete({

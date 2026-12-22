@@ -12,11 +12,15 @@ vi.mock("../db.server", () => ({
     $queryRaw: vi.fn<() => Promise<unknown>>(),
     $transaction: vi.fn<() => Promise<unknown>>(),
     passkey: {
+      count: vi.fn<() => Promise<number>>(),
       create: vi.fn<() => Promise<unknown>>(),
       delete: vi.fn<() => Promise<unknown>>(),
       findMany: vi.fn<() => Promise<unknown>>(),
       findUnique: vi.fn<() => Promise<unknown>>(),
       update: vi.fn<() => Promise<unknown>>(),
+    },
+    password: {
+      count: vi.fn<() => Promise<number>>(),
     },
     session: {
       create: vi.fn<() => Promise<unknown>>(),
@@ -200,6 +204,8 @@ describe("passkey challenge consumption", () => {
     vi.mocked(prisma.$transaction).mockImplementation(((
       callback: (transaction: typeof prisma) => unknown
     ) => callback(prisma)) as never);
+    vi.mocked(prisma.password.count).mockResolvedValue(0);
+    vi.mocked(prisma.passkey.count).mockResolvedValue(1);
     vi.mocked(prisma.passkey.findMany).mockResolvedValue([
       { id: "passkey-1" },
       { id: "passkey-2" },

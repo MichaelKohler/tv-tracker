@@ -175,6 +175,52 @@ describe("Passkey Model", () => {
       });
     });
 
+    it("should lock the user and check the remaining credentials before deleting", async () => {
+      prisma.$transaction.mockImplementation(((
+        callback: (transaction: typeof prisma) => unknown
+      ) => callback(prisma)) as never);
+      prisma.session.findUnique.mockResolvedValue({
+        userId: "user-123",
+        expiresAt: new Date(Date.now() + 60_000),
+      } as never);
+      prisma.password.count.mockResolvedValue(0);
+      prisma.passkey.count.mockResolvedValue(1);
+
+      await deletePasskey("passkey-1", "user-123", {
+        currentToken: "current-token",
+        tokenHash: "new-hash",
+        expiresAt: new Date("2026-01-08T00:00:00.000Z"),
+      });
+
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      expect(prisma.passkey.count).toHaveBeenCalledWith({
+        where: { userId: "user-123", id: { not: "passkey-1" } },
+      });
+      expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.password.count.mock.invocationCallOrder[0]
+      );
+      expect(prisma.passkey.delete).toHaveBeenCalled();
+    });
+
+    it("should not delete the last passkey of a user without a password", async () => {
+      prisma.$transaction.mockImplementation(((
+        callback: (transaction: typeof prisma) => unknown
+      ) => callback(prisma)) as never);
+      prisma.password.count.mockResolvedValue(0);
+      prisma.passkey.count.mockResolvedValue(0);
+
+      await expect(
+        deletePasskey("passkey-1", "user-123", {
+          currentToken: "current-token",
+          tokenHash: "new-hash",
+          expiresAt: new Date("2026-01-08T00:00:00.000Z"),
+        })
+      ).rejects.toThrow("LAST_CREDENTIAL");
+
+      expect(prisma.passkey.delete).not.toHaveBeenCalled();
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+    });
+
     it("should not delete a passkey for a revoked session", async () => {
       prisma.$transaction.mockImplementation(((
         callback: (transaction: typeof prisma) => unknown

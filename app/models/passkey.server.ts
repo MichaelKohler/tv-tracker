@@ -1,11 +1,17 @@
 import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 
-import { type ReplacementSession, revokeUserSessions } from "./session.server";
+import {
+  type ReplacementSession,
+  lockUser,
+  revokeUserSessions,
+} from "./session.server";
 import { PASSKEY_CHALLENGE_TTL_MS } from "../constants";
 import type { Prisma } from "../generated/prisma";
 import { logError } from "../logger.server";
 import { prisma } from "../db.server";
+
+export const LAST_CREDENTIAL_ERROR = "LAST_CREDENTIAL";
 
 export async function getPasskeysByUserId(userId: string) {
   return prisma.passkey.findMany({
@@ -51,12 +57,34 @@ export async function updatePasskeyCounter(id: string, newCounter: bigint) {
   });
 }
 
+async function assertAnotherCredentialRemains(
+  transaction: Prisma.TransactionClient,
+  passkeyId: string,
+  userId: string
+) {
+  const passwordCount = await transaction.password.count({
+    where: { userId },
+  });
+  if (passwordCount > 0) {
+    return;
+  }
+
+  const otherPasskeyCount = await transaction.passkey.count({
+    where: { userId, id: { not: passkeyId } },
+  });
+  if (otherPasskeyCount === 0) {
+    throw new Error(LAST_CREDENTIAL_ERROR);
+  }
+}
+
 export async function deletePasskey(
   id: string,
   userId: string,
   replacementSession: ReplacementSession
 ) {
   await prisma.$transaction(async (transaction: Prisma.TransactionClient) => {
+    await lockUser(transaction, userId);
+    await assertAnotherCredentialRemains(transaction, id, userId);
     await revokeUserSessions(transaction, userId, replacementSession);
     await transaction.passkey.delete({
       where: {
