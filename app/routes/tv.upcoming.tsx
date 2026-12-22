@@ -1,6 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
-import { withRequestContext } from "../request-handler.server";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import UpcomingEpisodesList from "../components/upcoming-episodes-list";
@@ -8,50 +7,48 @@ import { getUpcomingEpisodes } from "../models/episode.server";
 import { logInfo } from "../logger.server";
 import { requireUserId } from "../session.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    const upcomingRoute = await evaluateBoolean(request, FLAGS.UPCOMING_ROUTE);
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const upcomingRoute = await evaluateBoolean(request, FLAGS.UPCOMING_ROUTE);
 
-    if (!upcomingRoute) {
-      return {
-        episodes: {},
-        features: {
-          upcomingRoute: false,
-        },
-      };
-    }
-    const userId = await requireUserId(request);
-    logInfo("TV upcoming episodes page accessed", {});
-
-    const episodes = await getUpcomingEpisodes(userId);
-
-    const groupedEpisodes = episodes.reduce(
-      (
-        acc: Record<string, typeof episodes>,
-        episode: (typeof episodes)[number]
-      ) => {
-        const month = new Date(episode.airDate).toLocaleString("default", {
-          month: "long",
-          year: "numeric",
-        });
-
-        if (!acc[month]) {
-          acc[month] = [];
-        }
-        acc[month].push(episode);
-        return acc;
-      },
-      {} as Record<string, typeof episodes>
-    );
-
+  if (!upcomingRoute) {
     return {
-      episodes: groupedEpisodes,
+      episodes: {},
       features: {
-        upcomingRoute: true,
+        upcomingRoute: false,
       },
     };
   }
-);
+  const userId = await requireUserId(request);
+  logInfo("TV upcoming episodes page accessed", {});
+
+  const episodes = await getUpcomingEpisodes(userId);
+
+  const groupedEpisodes = episodes.reduce(
+    (
+      acc: Record<string, typeof episodes>,
+      episode: (typeof episodes)[number]
+    ) => {
+      const month = new Date(episode.airDate).toLocaleString("default", {
+        month: "long",
+        year: "numeric",
+      });
+
+      if (!acc[month]) {
+        acc[month] = [];
+      }
+      acc[month].push(episode);
+      return acc;
+    },
+    {} as Record<string, typeof episodes>
+  );
+
+  return {
+    episodes: groupedEpisodes,
+    features: {
+      upcomingRoute: true,
+    },
+  };
+};
 
 export default function TVUpcoming() {
   const { episodes, features } = useLoaderData<typeof loader>();

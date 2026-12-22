@@ -21,125 +21,117 @@ import { hashEmail, logError, logInfo } from "../logger.server";
 import { safeRedirect, validateAndSanitizeEmail } from "../utils";
 import { CREDENTIAL_CHANGED_ERROR } from "../models/session.server";
 import { verifyLogin } from "../models/user.server";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    logInfo("Login page accessed", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  logInfo("Login page accessed", {});
 
-    const userId = await getUserId(request);
-    if (userId) {
-      logInfo("User already logged in, redirecting to home", {});
-      return redirect("/");
-    }
-    return {};
+  const userId = await getUserId(request);
+  if (userId) {
+    logInfo("User already logged in, redirecting to home", {});
+    return redirect("/");
   }
-);
+  return {};
+};
 
-export const action = withRequestContext(
-  async ({ request }: ActionFunctionArgs) => {
-    const formData = await request.formData();
-    const emailInput = formData.get("email");
-    const passwordInput = formData.get("password");
-    const redirectTo = safeRedirect(formData.get("redirectTo"), "/tv");
-    const remember = formData.get("remember");
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const formData = await request.formData();
+  const emailInput = formData.get("email");
+  const passwordInput = formData.get("password");
+  const redirectTo = safeRedirect(formData.get("redirectTo"), "/tv");
+  const remember = formData.get("remember");
 
-    logInfo("User login attempt", {
-      emailHash: hashEmail(typeof emailInput === "string" ? emailInput : ""),
-    });
+  logInfo("User login attempt", {
+    emailHash: hashEmail(typeof emailInput === "string" ? emailInput : ""),
+  });
 
-    const errors = {
-      email: null,
-      password: null,
-    };
+  const errors = {
+    email: null,
+    password: null,
+  };
 
-    const tooManyAttempts = (retryAfterSeconds: number) =>
-      data(
-        {
-          errors: {
-            ...errors,
-            email: "Too many login attempts. Please try again later.",
-          },
+  const tooManyAttempts = (retryAfterSeconds: number) =>
+    data(
+      {
+        errors: {
+          ...errors,
+          email: "Too many login attempts. Please try again later.",
         },
-        { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
-      );
-
-    const ip = getClientIp(request);
-    const ipLimit = checkRateLimit(`login:${ip}`, 5, 15 * 60 * 1000);
-    if (ipLimit.limited) {
-      return tooManyAttempts(ipLimit.retryAfterSeconds);
-    }
-
-    const email = validateAndSanitizeEmail(emailInput);
-    if (!email) {
-      return data(
-        { errors: { ...errors, email: "Email is invalid" } },
-        { status: 400 }
-      );
-    }
-
-    if (typeof passwordInput !== "string" || passwordInput.length === 0) {
-      return data(
-        { errors: { ...errors, password: "Password is required" } },
-        { status: 400 }
-      );
-    }
-
-    const accountLimit = checkRateLimit(
-      `login-account:${email}`,
-      20,
-      15 * 60 * 1000
+      },
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
     );
-    if (accountLimit.limited) {
-      return tooManyAttempts(accountLimit.retryAfterSeconds);
-    }
 
-    const user = await verifyLogin(email, passwordInput);
+  const ip = getClientIp(request);
+  const ipLimit = checkRateLimit(`login:${ip}`, 5, 15 * 60 * 1000);
+  if (ipLimit.limited) {
+    return tooManyAttempts(ipLimit.retryAfterSeconds);
+  }
 
-    if (!user) {
+  const email = validateAndSanitizeEmail(emailInput);
+  if (!email) {
+    return data(
+      { errors: { ...errors, email: "Email is invalid" } },
+      { status: 400 }
+    );
+  }
+
+  if (typeof passwordInput !== "string" || passwordInput.length === 0) {
+    return data(
+      { errors: { ...errors, password: "Password is required" } },
+      { status: 400 }
+    );
+  }
+
+  const accountLimit = checkRateLimit(
+    `login-account:${email}`,
+    20,
+    15 * 60 * 1000
+  );
+  if (accountLimit.limited) {
+    return tooManyAttempts(accountLimit.retryAfterSeconds);
+  }
+
+  const user = await verifyLogin(email, passwordInput);
+
+  if (!user) {
+    return data(
+      { errors: { ...errors, email: "Invalid email or password" } },
+      { status: 400 }
+    );
+  }
+
+  logInfo("User logged in successfully", {
+    emailHash: hashEmail(email),
+    userId: user.id,
+  });
+
+  try {
+    return await createUserSession({
+      request,
+      userId: user.id,
+      remember: remember === "on" ? true : false,
+      redirectTo,
+      credential: { password: passwordInput },
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === CREDENTIAL_CHANGED_ERROR) {
       return data(
         { errors: { ...errors, email: "Invalid email or password" } },
         { status: 400 }
       );
     }
 
-    logInfo("User logged in successfully", {
-      emailHash: hashEmail(email),
-      userId: user.id,
-    });
-
-    try {
-      return await createUserSession({
-        request,
-        userId: user.id,
-        remember: remember === "on" ? true : false,
-        redirectTo,
-        credential: { password: passwordInput },
-      });
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === CREDENTIAL_CHANGED_ERROR
-      ) {
-        return data(
-          { errors: { ...errors, email: "Invalid email or password" } },
-          { status: 400 }
-        );
-      }
-
-      logError("Failed to create login session", { userId: user.id }, error);
-      return data(
-        {
-          errors: {
-            ...errors,
-            email: "Could not log you in. Please try again.",
-          },
+    logError("Failed to create login session", { userId: user.id }, error);
+    return data(
+      {
+        errors: {
+          ...errors,
+          email: "Could not log you in. Please try again.",
         },
-        { status: 500 }
-      );
-    }
+      },
+      { status: 500 }
+    );
   }
-);
+};
 
 export function meta(): ReturnType<MetaFunction> {
   return [

@@ -5,7 +5,6 @@ import {
 import { getConnectedShowCount, getShowCount } from "../models/show.server";
 import { getUserCount } from "../models/user.server";
 import { logInfo } from "../logger.server";
-import { withRequestContext } from "../request-handler.server";
 
 const helpMessage = (metric: string, description: string) =>
   `# HELP ${metric} ${description}`;
@@ -13,7 +12,7 @@ const typeMessage = (metric: string, type: "gauge") =>
   `# TYPE ${metric} ${type}`;
 const metricValue = (metric: string, value: number) => `${metric} ${value}`;
 
-export const loader = withRequestContext(async () => {
+export const loader = async () => {
   logInfo("Metrics endpoint accessed", {});
   const [
     showCount,
@@ -53,4 +52,4 @@ export const loader = withRequestContext(async () => {
   return new Response(metrics.join("\n"), {
     headers: { "Content-Type": "text/plain" },
   });
-});
+};

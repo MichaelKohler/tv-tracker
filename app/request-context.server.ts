@@ -62,3 +62,10 @@ export function runWithRequestContext<T>(
 
   return asyncLocalStorage.run(context, callback);
 }
+
+export function requestContextMiddleware<T>(
+  { request }: { request: Request },
+  next: () => Promise<T>
+): Promise<T> {
+  return runWithRequestContext(request, next);
+}

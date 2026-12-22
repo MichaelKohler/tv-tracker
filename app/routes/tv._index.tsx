@@ -9,21 +9,18 @@ import Spinner from "../components/spinner";
 import { getSortedShowsByUserId } from "../models/show.server";
 import { logInfo } from "../logger.server";
 import { requireUserId } from "../session.server";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    const userId = await requireUserId(request);
-    logInfo("TV index page accessed", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const userId = await requireUserId(request);
+  logInfo("TV index page accessed", {});
 
-    const shows = getSortedShowsByUserId(userId);
-    const features = {
-      search: await evaluateBoolean(request, FLAGS.SEARCH),
-    };
+  const shows = getSortedShowsByUserId(userId);
+  const features = {
+    search: await evaluateBoolean(request, FLAGS.SEARCH),
+  };
 
-    return { shows, features };
-  }
-);
+  return { shows, features };
+};
 
 function Loader() {
   return (

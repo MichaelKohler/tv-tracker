@@ -22,8 +22,10 @@ import { FLAGS, evaluateBoolean } from "./flags.server";
 import Footer from "./components/footer";
 import Header from "./components/header";
 import { getUser } from "./session.server";
+import { requestContextMiddleware } from "./request-context.server";
 import tailwindStylesheetUrl from "./styles/tailwind.css?url";
-import { withRequestContext } from "./request-handler.server";
+
+export const middleware = [requestContextMiddleware];
 
 export function headers(): ReturnType<HeadersFunction> {
   return {
@@ -48,34 +50,32 @@ export function meta(): ReturnType<MetaFunction> {
   ];
 }
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    const [
-      maintenanceModeDisabled,
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const [
+    maintenanceModeDisabled,
+    upcomingRoute,
+    recentlyWatchedRoute,
+    statsRoute,
+    archiveEnabled,
+  ] = await Promise.all([
+    evaluateBoolean(request, FLAGS.MAINTENANCE_MODE),
+    evaluateBoolean(request, FLAGS.UPCOMING_ROUTE),
+    evaluateBoolean(request, FLAGS.RECENTLY_WATCHED_ROUTE),
+    evaluateBoolean(request, FLAGS.STATS_ROUTE),
+    evaluateBoolean(request, FLAGS.ARCHIVE),
+  ]);
+
+  return {
+    isLoggedIn: Boolean(await getUser(request)),
+    features: {
+      maintenanceMode: !maintenanceModeDisabled,
       upcomingRoute,
       recentlyWatchedRoute,
       statsRoute,
-      archiveEnabled,
-    ] = await Promise.all([
-      evaluateBoolean(request, FLAGS.MAINTENANCE_MODE),
-      evaluateBoolean(request, FLAGS.UPCOMING_ROUTE),
-      evaluateBoolean(request, FLAGS.RECENTLY_WATCHED_ROUTE),
-      evaluateBoolean(request, FLAGS.STATS_ROUTE),
-      evaluateBoolean(request, FLAGS.ARCHIVE),
-    ]);
-
-    return {
-      isLoggedIn: Boolean(await getUser(request)),
-      features: {
-        maintenanceMode: !maintenanceModeDisabled,
-        upcomingRoute,
-        recentlyWatchedRoute,
-        statsRoute,
-        archive: archiveEnabled,
-      },
-    };
-  }
-);
+      archive: archiveEnabled,
+    },
+  };
+};
 
 const FALLBACK_FEATURES = {
   maintenanceMode: false,

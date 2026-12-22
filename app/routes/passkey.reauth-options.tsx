@@ -1,7 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { generateAuthenticationOptions } from "@simplewebauthn/server";
-import { withRequestContext } from "../request-handler.server";
 
 import {
   requireUser,
@@ -10,24 +9,22 @@ import {
 } from "../session.server";
 import { logInfo } from "../logger.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    logInfo("Passkey reauth options requested", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  logInfo("Passkey reauth options requested", {});
 
-    await requireUser(request);
+  await requireUser(request);
 
-    const options = await generateAuthenticationOptions({
-      rpID: process.env.RP_ID || "localhost",
-      allowCredentials: [],
-      userVerification: "required",
-    });
+  const options = await generateAuthenticationOptions({
+    rpID: process.env.RP_ID || "localhost",
+    allowCredentials: [],
+    userVerification: "required",
+  });
 
-    const session = await setPasskeyReauthChallenge(request, options.challenge);
+  const session = await setPasskeyReauthChallenge(request, options.challenge);
 
-    return data(options, {
-      headers: {
-        "Set-Cookie": await sessionStorage.commitSession(session),
-      },
-    });
-  }
-);
+  return data(options, {
+    headers: {
+      "Set-Cookie": await sessionStorage.commitSession(session),
+    },
+  });
+};

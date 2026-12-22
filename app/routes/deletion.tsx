@@ -30,188 +30,113 @@ import {
 } from "../models/passkey.server";
 import { logError, logInfo } from "../logger.server";
 import { checkPasswordAttemptLimit } from "../rate-limiter.server";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    logInfo("Account deletion page accessed", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  logInfo("Account deletion page accessed", {});
 
-    const deleteAccountEnabled = await evaluateBoolean(
-      request,
-      FLAGS.DELETE_ACCOUNT
-    );
+  const deleteAccountEnabled = await evaluateBoolean(
+    request,
+    FLAGS.DELETE_ACCOUNT
+  );
 
-    if (!deleteAccountEnabled) {
-      return { deleteAccountEnabled, hasPassword: false, hasPasskeys: false };
-    }
-
-    const user = await requireUser(request);
-    const [hasPassword, passkeys] = await Promise.all([
-      userHasPassword(user.id),
-      getPasskeysByUserId(user.id),
-    ]);
-
-    return {
-      deleteAccountEnabled,
-      hasPassword,
-      hasPasskeys: passkeys.length > 0,
-    };
+  if (!deleteAccountEnabled) {
+    return { deleteAccountEnabled, hasPassword: false, hasPasskeys: false };
   }
-);
 
-export const action = withRequestContext(
-  async ({ request }: ActionFunctionArgs) => {
-    const deleteAccountEnabled = await evaluateBoolean(
-      request,
-      FLAGS.DELETE_ACCOUNT
+  const user = await requireUser(request);
+  const [hasPassword, passkeys] = await Promise.all([
+    userHasPassword(user.id),
+    getPasskeysByUserId(user.id),
+  ]);
+
+  return {
+    deleteAccountEnabled,
+    hasPassword,
+    hasPasskeys: passkeys.length > 0,
+  };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const deleteAccountEnabled = await evaluateBoolean(
+    request,
+    FLAGS.DELETE_ACCOUNT
+  );
+
+  if (!deleteAccountEnabled) {
+    return data(
+      {
+        errors: {
+          deletion:
+            "The account deletion functionality is currently disabled. Please try again later.",
+          password: null,
+        },
+      },
+      { status: 403 }
     );
+  }
 
-    if (!deleteAccountEnabled) {
+  const user = await requireUser(request);
+
+  logInfo("Starting account deletion", { userId: user.id });
+
+  const formData = await request.formData();
+  const password = formData.get("password");
+  const passkeyCredentialString = formData.get("passkeyCredential");
+
+  if (passkeyCredentialString) {
+    let passkeyCredential: AuthenticationResponseJSON;
+    try {
+      passkeyCredential = JSON.parse(passkeyCredentialString as string);
+    } catch {
       return data(
         {
           errors: {
-            deletion:
-              "The account deletion functionality is currently disabled. Please try again later.",
+            deletion: "Invalid passkey credential.",
             password: null,
           },
         },
-        { status: 403 }
+        { status: 400 }
       );
     }
 
-    const user = await requireUser(request);
-
-    logInfo("Starting account deletion", { userId: user.id });
-
-    const formData = await request.formData();
-    const password = formData.get("password");
-    const passkeyCredentialString = formData.get("passkeyCredential");
-
-    if (passkeyCredentialString) {
-      let passkeyCredential: AuthenticationResponseJSON;
-      try {
-        passkeyCredential = JSON.parse(passkeyCredentialString as string);
-      } catch {
-        return data(
-          {
-            errors: {
-              deletion: "Invalid passkey credential.",
-              password: null,
-            },
-          },
-          { status: 400 }
-        );
-      }
-
-      const challenge = await getPasskeyReauthChallenge(request);
-      if (!challenge) {
-        return data(
-          {
-            errors: {
-              deletion: "No authentication challenge found. Please try again.",
-              password: null,
-            },
-          },
-          { status: 400 }
-        );
-      }
-
-      const verification = await verifyPasskeyAuthentication(
-        passkeyCredential,
-        challenge,
-        user.id
-      );
-
-      if (!verification.success) {
-        return data(
-          {
-            errors: {
-              deletion: verification.error || "Passkey authentication failed.",
-              password: null,
-            },
-          },
-          { status: 400 }
-        );
-      }
-
-      const session = await clearPasskeyReauthChallenge(request);
-
-      try {
-        await deleteUserByUserId(user.id);
-        logInfo("Account deleted successfully", { userId: user.id });
-      } catch (error) {
-        logError("Failed to delete user account", { userId: user.id }, error);
-        return data(
-          {
-            errors: {
-              deletion: "Could not delete user. Please try again.",
-              password: null,
-            },
-          },
-          {
-            status: 500,
-            headers: {
-              "Set-Cookie": await sessionStorage.commitSession(session),
-            },
-          }
-        );
-      }
-
-      return clearSessionCookie(request);
-    }
-
-    if (typeof password !== "string" || password === "") {
+    const challenge = await getPasskeyReauthChallenge(request);
+    if (!challenge) {
       return data(
         {
           errors: {
-            deletion: null,
-            password: "Password is required to confirm account deletion.",
+            deletion: "No authentication challenge found. Please try again.",
+            password: null,
           },
         },
         { status: 400 }
       );
     }
 
-    const { limited, retryAfterSeconds } = checkPasswordAttemptLimit(
-      user.email
+    const verification = await verifyPasskeyAuthentication(
+      passkeyCredential,
+      challenge,
+      user.id
     );
-    if (limited) {
-      return data(
-        {
-          errors: {
-            deletion: null,
-            password: "Too many attempts. Please try again later.",
-          },
-        },
-        { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
-      );
-    }
 
-    const isValid = await verifyLogin(user.email, password);
-    if (!isValid) {
+    if (!verification.success) {
       return data(
         {
           errors: {
-            deletion: null,
-            password: "Incorrect password.",
+            deletion: verification.error || "Passkey authentication failed.",
+            password: null,
           },
         },
         { status: 400 }
       );
     }
+
+    const session = await clearPasskeyReauthChallenge(request);
 
     try {
       await deleteUserByUserId(user.id);
       logInfo("Account deleted successfully", { userId: user.id });
     } catch (error) {
-      logError(
-        "Failed to delete user account",
-        {
-          userId: user.id,
-        },
-        error
-      );
-
+      logError("Failed to delete user account", { userId: user.id }, error);
       return data(
         {
           errors: {
@@ -219,13 +144,81 @@ export const action = withRequestContext(
             password: null,
           },
         },
-        { status: 500 }
+        {
+          status: 500,
+          headers: {
+            "Set-Cookie": await sessionStorage.commitSession(session),
+          },
+        }
       );
     }
 
     return clearSessionCookie(request);
   }
-);
+
+  if (typeof password !== "string" || password === "") {
+    return data(
+      {
+        errors: {
+          deletion: null,
+          password: "Password is required to confirm account deletion.",
+        },
+      },
+      { status: 400 }
+    );
+  }
+
+  const { limited, retryAfterSeconds } = checkPasswordAttemptLimit(user.email);
+  if (limited) {
+    return data(
+      {
+        errors: {
+          deletion: null,
+          password: "Too many attempts. Please try again later.",
+        },
+      },
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+    );
+  }
+
+  const isValid = await verifyLogin(user.email, password);
+  if (!isValid) {
+    return data(
+      {
+        errors: {
+          deletion: null,
+          password: "Incorrect password.",
+        },
+      },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await deleteUserByUserId(user.id);
+    logInfo("Account deleted successfully", { userId: user.id });
+  } catch (error) {
+    logError(
+      "Failed to delete user account",
+      {
+        userId: user.id,
+      },
+      error
+    );
+
+    return data(
+      {
+        errors: {
+          deletion: "Could not delete user. Please try again.",
+          password: null,
+        },
+      },
+      { status: 500 }
+    );
+  }
+
+  return clearSessionCookie(request);
+};
 
 export default function DeletionPage() {
   const actionData = useActionData<typeof action>();

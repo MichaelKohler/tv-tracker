@@ -1,5 +1,3 @@
-import { RouterContextProvider } from "react-router";
-
 import type { TVMazeSearchResult, TVMazeShowResponse } from "../types/tvmaze";
 import { loader } from "./metrics";
 
@@ -33,13 +31,7 @@ describe("Metrics", () => {
 
   describe("loader", () => {
     it("loader returns stats", async () => {
-      const result = await loader({
-        request: new Request("http://localhost:8080/metrics"),
-        context: new RouterContextProvider(),
-        url: new URL("http://localhost"),
-        pattern: "",
-        params: {},
-      });
+      const result = await loader();
       const text = await result.text();
 
       expect(result.headers.get("Content-Type")).toBe("text/plain");

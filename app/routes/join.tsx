@@ -29,154 +29,143 @@ import {
 } from "../utils";
 import { getUserId, prepareUserSession } from "../session.server";
 import { hashEmail, logError, logInfo } from "../logger.server";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    logInfo("Join page accessed", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  logInfo("Join page accessed", {});
 
-    const userId = await getUserId(request);
+  const userId = await getUserId(request);
 
-    if (userId) {
-      logInfo("User already logged in, redirecting to home", {});
-      return redirect("/");
-    }
+  if (userId) {
+    logInfo("User already logged in, redirecting to home", {});
+    return redirect("/");
+  }
 
-    const signupDisabled = await evaluateBoolean(
-      request,
-      FLAGS.SIGNUP_DISABLED
-    );
+  const signupDisabled = await evaluateBoolean(request, FLAGS.SIGNUP_DISABLED);
 
-    return {
-      features: {
-        signup: !signupDisabled,
+  return {
+    features: {
+      signup: !signupDisabled,
+    },
+  };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const formData = await request.formData();
+  const emailInput = formData.get("email");
+  const passwordInput = formData.get("password");
+  const invite = formData.get("invite");
+  const redirectTo = safeRedirect(formData.get("redirectTo"), "/tv");
+
+  logInfo("User signup attempt", {
+    emailHash: hashEmail(typeof emailInput === "string" ? emailInput : ""),
+  });
+
+  const errors = {
+    email: null,
+    password: null,
+    invite: null,
+  };
+
+  const SIGNUP_RATE_LIMIT_PER_HOUR = process.env.CI ? 30 : 10;
+  const ip = getClientIp(request);
+  const { limited, retryAfterSeconds } = checkRateLimit(
+    `signup:${ip}`,
+    SIGNUP_RATE_LIMIT_PER_HOUR,
+    60 * 60 * 1000
+  );
+  if (limited) {
+    return data(
+      {
+        errors: {
+          ...errors,
+          email: "Too many signup attempts. Please try again later.",
+        },
       },
-    };
-  }
-);
-
-export const action = withRequestContext(
-  async ({ request }: ActionFunctionArgs) => {
-    const formData = await request.formData();
-    const emailInput = formData.get("email");
-    const passwordInput = formData.get("password");
-    const invite = formData.get("invite");
-    const redirectTo = safeRedirect(formData.get("redirectTo"), "/tv");
-
-    logInfo("User signup attempt", {
-      emailHash: hashEmail(typeof emailInput === "string" ? emailInput : ""),
-    });
-
-    const errors = {
-      email: null,
-      password: null,
-      invite: null,
-    };
-
-    const SIGNUP_RATE_LIMIT_PER_HOUR = process.env.CI ? 30 : 10;
-    const ip = getClientIp(request);
-    const { limited, retryAfterSeconds } = checkRateLimit(
-      `signup:${ip}`,
-      SIGNUP_RATE_LIMIT_PER_HOUR,
-      60 * 60 * 1000
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
     );
-    if (limited) {
-      return data(
-        {
-          errors: {
-            ...errors,
-            email: "Too many signup attempts. Please try again later.",
-          },
-        },
-        { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
-      );
-    }
-
-    const signupDisabled = await evaluateBoolean(
-      request,
-      FLAGS.SIGNUP_DISABLED
-    );
-
-    const email = validateAndSanitizeEmail(emailInput);
-    if (!email) {
-      return data(
-        { errors: { ...errors, email: "Email is invalid" } },
-        { status: 400 }
-      );
-    }
-
-    if (typeof passwordInput !== "string") {
-      return data(
-        { errors: { ...errors, password: "Password is required" } },
-        { status: 400 }
-      );
-    }
-
-    const passwordError = getPasswordValidationError(passwordInput);
-    if (passwordError) {
-      return data(
-        { errors: { ...errors, password: passwordError } },
-        { status: 400 }
-      );
-    }
-
-    const existingUser = await getUserByEmail(email);
-    if (existingUser) {
-      return data(
-        {
-          errors: { ...errors, email: "A user already exists with this email" },
-        },
-        { status: 400 }
-      );
-    }
-
-    if (signupDisabled && (typeof invite !== "string" || invite.length === 0)) {
-      return data(
-        { errors: { ...errors, invite: "Invite code is required" } },
-        { status: 400 }
-      );
-    }
-
-    const { newSession, response } = await prepareUserSession({
-      request,
-      remember: false,
-      redirectTo,
-    });
-
-    let user;
-    try {
-      user =
-        signupDisabled && typeof invite === "string"
-          ? await createUserWithInvite(email, passwordInput, invite, newSession)
-          : await createUser(email, passwordInput, newSession);
-    } catch (error) {
-      logError("Failed to create user", {}, error);
-      return data(
-        {
-          errors: {
-            ...errors,
-            email: "Could not create your account. Please try again.",
-          },
-        },
-        { status: 500 }
-      );
-    }
-
-    if (!user) {
-      return data(
-        { errors: { ...errors, invite: "Invite code is invalid" } },
-        { status: 400 }
-      );
-    }
-
-    logInfo("User created successfully", {
-      emailHash: hashEmail(email),
-      userId: user.id,
-    });
-
-    return response;
   }
-);
+
+  const signupDisabled = await evaluateBoolean(request, FLAGS.SIGNUP_DISABLED);
+
+  const email = validateAndSanitizeEmail(emailInput);
+  if (!email) {
+    return data(
+      { errors: { ...errors, email: "Email is invalid" } },
+      { status: 400 }
+    );
+  }
+
+  if (typeof passwordInput !== "string") {
+    return data(
+      { errors: { ...errors, password: "Password is required" } },
+      { status: 400 }
+    );
+  }
+
+  const passwordError = getPasswordValidationError(passwordInput);
+  if (passwordError) {
+    return data(
+      { errors: { ...errors, password: passwordError } },
+      { status: 400 }
+    );
+  }
+
+  const existingUser = await getUserByEmail(email);
+  if (existingUser) {
+    return data(
+      {
+        errors: { ...errors, email: "A user already exists with this email" },
+      },
+      { status: 400 }
+    );
+  }
+
+  if (signupDisabled && (typeof invite !== "string" || invite.length === 0)) {
+    return data(
+      { errors: { ...errors, invite: "Invite code is required" } },
+      { status: 400 }
+    );
+  }
+
+  const { newSession, response } = await prepareUserSession({
+    request,
+    remember: false,
+    redirectTo,
+  });
+
+  let user;
+  try {
+    user =
+      signupDisabled && typeof invite === "string"
+        ? await createUserWithInvite(email, passwordInput, invite, newSession)
+        : await createUser(email, passwordInput, newSession);
+  } catch (error) {
+    logError("Failed to create user", {}, error);
+    return data(
+      {
+        errors: {
+          ...errors,
+          email: "Could not create your account. Please try again.",
+        },
+      },
+      { status: 500 }
+    );
+  }
+
+  if (!user) {
+    return data(
+      { errors: { ...errors, invite: "Invite code is invalid" } },
+      { status: 400 }
+    );
+  }
+
+  logInfo("User created successfully", {
+    emailHash: hashEmail(email),
+    userId: user.id,
+  });
+
+  return response;
+};
 
 export function meta(): ReturnType<MetaFunction> {
   return [

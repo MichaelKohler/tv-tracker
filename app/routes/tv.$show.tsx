@@ -27,50 +27,47 @@ import EpisodeList from "../components/episode-list";
 import ErrorAlert from "../components/error-alert";
 import ShowHeader from "../components/show-header";
 import { requireUserId } from "../session.server";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request, params }: LoaderFunctionArgs) => {
-    const userId = await requireUserId(request);
+export const loader = async ({ request, params }: LoaderFunctionArgs) => {
+  const userId = await requireUserId(request);
 
-    if (!params.show) {
-      throw new Response("Not Found", {
-        status: 404,
-      });
-    }
-
-    logInfo("Loading show details", {
-      showId: params.show,
+  if (!params.show) {
+    throw new Response("Not Found", {
+      status: 404,
     });
-
-    const showResult = await getShowById(params.show, userId);
-
-    if (!showResult.show) {
-      throw new Response("Not Found", {
-        status: 404,
-      });
-    }
-
-    const [markAllAsWatched, archive] = await Promise.all([
-      evaluateBoolean(request, FLAGS.MARK_ALL_AS_WATCHED),
-      evaluateBoolean(request, FLAGS.ARCHIVE),
-    ]);
-
-    logInfo("Show details loaded successfully", {
-      showId: params.show,
-      episodeCount: showResult.show.episodes.length,
-    });
-
-    return {
-      ...showResult,
-      now: new Date(),
-      features: {
-        markAllAsWatched,
-        archive,
-      },
-    };
   }
-);
+
+  logInfo("Loading show details", {
+    showId: params.show,
+  });
+
+  const showResult = await getShowById(params.show, userId);
+
+  if (!showResult.show) {
+    throw new Response("Not Found", {
+      status: 404,
+    });
+  }
+
+  const [markAllAsWatched, archive] = await Promise.all([
+    evaluateBoolean(request, FLAGS.MARK_ALL_AS_WATCHED),
+    evaluateBoolean(request, FLAGS.ARCHIVE),
+  ]);
+
+  logInfo("Show details loaded successfully", {
+    showId: params.show,
+    episodeCount: showResult.show.episodes.length,
+  });
+
+  return {
+    ...showResult,
+    now: new Date(),
+    features: {
+      markAllAsWatched,
+      archive,
+    },
+  };
+};
 
 interface IntentHandler {
   handler: (params: {
@@ -130,55 +127,53 @@ const intentHandlers: Record<string, IntentHandler> = {
   },
 };
 
-export const action = withRequestContext(
-  async ({ request }: ActionFunctionArgs) => {
-    const userId = await requireUserId(request);
-    const formData = await request.formData();
-    const intent = (formData.get("intent") as string) || "";
-    const showId = (formData.get("showId") as string) || "";
-    const episodeId = (formData.get("episodeId") as string) || "";
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const userId = await requireUserId(request);
+  const formData = await request.formData();
+  const intent = (formData.get("intent") as string) || "";
+  const showId = (formData.get("showId") as string) || "";
+  const episodeId = (formData.get("episodeId") as string) || "";
 
-    logInfo("Show action started", {
-      intent,
-      showId,
-      episodeId,
-    });
+  logInfo("Show action started", {
+    intent,
+    showId,
+    episodeId,
+  });
 
-    const intentHandler = intentHandlers[intent];
+  const intentHandler = intentHandlers[intent];
 
-    if (intentHandler) {
-      try {
-        const result = await intentHandler.handler({
-          userId,
-          showId,
-          episodeId,
-        });
-        logInfo("Show action completed successfully", {
+  if (intentHandler) {
+    try {
+      const result = await intentHandler.handler({
+        userId,
+        showId,
+        episodeId,
+      });
+      logInfo("Show action completed successfully", {
+        intent,
+        showId,
+        episodeId,
+      });
+      if (result) {
+        return result;
+      }
+    } catch (error) {
+      logError(
+        "Show action failed",
+        {
           intent,
           showId,
           episodeId,
-        });
-        if (result) {
-          return result;
-        }
-      } catch (error) {
-        logError(
-          "Show action failed",
-          {
-            intent,
-            showId,
-            episodeId,
-            errorCode: intentHandler.errorCode,
-          },
-          error
-        );
-        return data({ error: intentHandler.errorCode }, { status: 500 });
-      }
+          errorCode: intentHandler.errorCode,
+        },
+        error
+      );
+      return data({ error: intentHandler.errorCode }, { status: 500 });
     }
-
-    return { error: "" };
   }
-);
+
+  return { error: "" };
+};
 
 export default function TVShow() {
   const { show, watchedEpisodes, ignoredEpisodes, features, now } =
