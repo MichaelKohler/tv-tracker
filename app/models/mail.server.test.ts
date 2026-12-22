@@ -2,6 +2,7 @@ import Mail from "nodemailer/lib/mailer";
 import type { MockInstance } from "vite-plus/test";
 
 import { sendPasskeyCreatedMail, sendPasswordResetMail } from "./mail.server";
+import { hashEmail } from "../logger.server";
 
 const loggedEntries = (spy: MockInstance<(...data: unknown[]) => void>) =>
   spy.mock.calls.map(([output]) => JSON.parse(String(output)));
@@ -74,7 +75,7 @@ describe("mail.server", () => {
       expect(loggedEntries(consoleLog)).toContainEqual(
         expect.objectContaining({
           message: "Password reset email sent successfully",
-          context: { email: "user@example.com" },
+          context: { emailHash: hashEmail("user@example.com") },
         })
       );
     });
@@ -108,7 +109,7 @@ describe("mail.server", () => {
         expect.objectContaining({
           message: "Failed to send password reset email",
           context: {
-            email: "user@example.com",
+            emailHash: hashEmail("user@example.com"),
             smtpHost: "smtp.example.com",
             smtpPort: "587",
           },
@@ -130,7 +131,9 @@ describe("mail.server", () => {
         expect.objectContaining({
           message:
             "SMTP not configured - password reset email will not be sent",
-          context: expect.objectContaining({ email: "user@example.com" }),
+          context: expect.objectContaining({
+            emailHash: hashEmail("user@example.com"),
+          }),
         })
       );
     });
@@ -177,7 +180,10 @@ describe("mail.server", () => {
       expect(loggedEntries(consoleLog)).toContainEqual(
         expect.objectContaining({
           message: "Passkey created email sent successfully",
-          context: { email: "user@example.com", passkeyName: "My YubiKey" },
+          context: {
+            emailHash: hashEmail("user@example.com"),
+            passkeyName: "My YubiKey",
+          },
         })
       );
     });
@@ -215,7 +221,7 @@ describe("mail.server", () => {
         expect.objectContaining({
           message: "Failed to send passkey created email",
           context: {
-            email: "user@example.com",
+            emailHash: hashEmail("user@example.com"),
             passkeyName: "My Passkey",
             smtpHost: "smtp.example.com",
             smtpPort: "587",
@@ -241,7 +247,9 @@ describe("mail.server", () => {
         expect.objectContaining({
           message:
             "SMTP not configured - passkey created email will not be sent",
-          context: expect.objectContaining({ email: "user@example.com" }),
+          context: expect.objectContaining({
+            emailHash: hashEmail("user@example.com"),
+          }),
         })
       );
     });

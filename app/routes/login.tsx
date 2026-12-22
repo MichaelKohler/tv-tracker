@@ -17,7 +17,7 @@ import { startAuthentication } from "@simplewebauthn/browser";
 
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import { createUserSession, getUserId } from "../session.server";
-import { logError, logInfo } from "../logger.server";
+import { hashEmail, logError, logInfo } from "../logger.server";
 import { safeRedirect, validateAndSanitizeEmail } from "../utils";
 import { CREDENTIAL_CHANGED_ERROR } from "../models/session.server";
 import { verifyLogin } from "../models/user.server";
@@ -44,7 +44,9 @@ export const action = withRequestContext(
     const redirectTo = safeRedirect(formData.get("redirectTo"), "/tv");
     const remember = formData.get("remember");
 
-    logInfo("User login attempt", { email: emailInput as string });
+    logInfo("User login attempt", {
+      emailHash: hashEmail(typeof emailInput === "string" ? emailInput : ""),
+    });
 
     const errors = {
       email: null,
@@ -101,7 +103,10 @@ export const action = withRequestContext(
       );
     }
 
-    logInfo("User logged in successfully", { email, userId: user.id });
+    logInfo("User logged in successfully", {
+      emailHash: hashEmail(email),
+      userId: user.id,
+    });
 
     try {
       return await createUserSession({

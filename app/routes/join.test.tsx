@@ -11,6 +11,7 @@ import { render, screen } from "@testing-library/react";
 import type { Navigation } from "react-router";
 
 import Join, { action, loader } from "./join";
+import { assertIsDataWithResponseInit, captureLogOutput } from "../test-utils";
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import {
   createUser,
@@ -19,9 +20,9 @@ import {
 } from "../models/user.server";
 import type { RateLimitResult } from "../rate-limiter.server";
 import type { User } from "../models/user.server";
-import { assertIsDataWithResponseInit } from "../test-utils";
 import { evaluateBoolean } from "../flags.server";
 import { getUserId } from "../session.server";
+import { hashEmail } from "../logger.server";
 import { validateEmail } from "../utils";
 
 vi.mock("react-router", async () => ({
@@ -227,6 +228,40 @@ describe("Join Route", () => {
       expect((response as Response).headers.get("Set-Cookie")).toContain(
         "Max-Age=86400"
       );
+    });
+
+    it("logs a hash of the email instead of the email", async () => {
+      vi.mocked(getUserId).mockResolvedValue(undefined);
+      vi.mocked(evaluateBoolean).mockResolvedValue(false);
+      vi.mocked(validateEmail).mockReturnValue(true);
+      vi.mocked(getUserByEmail).mockResolvedValue(null);
+      vi.mocked(createUser).mockResolvedValue({
+        id: "123",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        email: "foo@example.com",
+        plexToken: "e4fe1d61-ab49-4e08-ace4-bc070821e9b1",
+      });
+
+      const formData = new FormData();
+      formData.append("email", "foo@example.com");
+      formData.append("password", "foofoofoo");
+
+      const output = await captureLogOutput(() =>
+        action({
+          request: new Request("http://localhost:8080/join", {
+            method: "POST",
+            body: formData,
+          }),
+          context: new RouterContextProvider(),
+          url: new URL("http://localhost"),
+          pattern: "",
+          params: {},
+        })
+      );
+
+      expect(output).toContain(hashEmail("foo@example.com"));
+      expect(output).not.toContain("foo@example.com");
     });
 
     it("shows an error and sends no cookie when the account can not be created", async () => {

@@ -10,11 +10,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Navigation } from "react-router";
 
 import Login, { action, loader } from "./login";
+import { assertIsDataWithResponseInit, captureLogOutput } from "../test-utils";
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import { createUserSession, getUserId } from "../session.server";
 import type { RateLimitResult } from "../rate-limiter.server";
 import type { User } from "../models/user.server";
-import { assertIsDataWithResponseInit } from "../test-utils";
+import { hashEmail } from "../logger.server";
 import { validateEmail } from "../utils";
 import { verifyLogin } from "../models/user.server";
 
@@ -216,6 +217,38 @@ describe("Login Route", () => {
     expect(createUserSession).toHaveBeenCalledWith(
       expect.objectContaining({ redirectTo: "/tv", remember: false })
     );
+  });
+
+  it("action logs a hash of the email instead of the email", async () => {
+    vi.mocked(getUserId).mockResolvedValue(undefined);
+    vi.mocked(validateEmail).mockReturnValue(true);
+    vi.mocked(verifyLogin).mockResolvedValue({
+      id: "123",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      email: "foo@example.com",
+      plexToken: "e4fe1d61-ab49-4e08-ace4-bc070821e9b1",
+    });
+
+    const formData = new FormData();
+    formData.append("email", "foo@example.com");
+    formData.append("password", "foo");
+
+    const output = await captureLogOutput(() =>
+      action({
+        request: new Request("http://localhost:8080/login", {
+          method: "POST",
+          body: formData,
+        }),
+        context: new RouterContextProvider(),
+        url: new URL("http://localhost"),
+        pattern: "",
+        params: {},
+      })
+    );
+
+    expect(output).toContain(hashEmail("foo@example.com"));
+    expect(output).not.toContain("foo@example.com");
   });
 
   it("action should show an error when the session can not be created", async () => {

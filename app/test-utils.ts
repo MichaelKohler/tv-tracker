@@ -4,7 +4,7 @@ import type {
   UNSAFE_DataWithResponseInit,
   useNavigation,
 } from "react-router";
-import { expect } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 import type { SearchResultShow } from "./types/show";
 
@@ -124,4 +124,19 @@ export const upcomingEpisode: Episode = {
   runtime: 30,
   createdAt: new Date(),
   updatedAt: new Date(),
+};
+
+export const captureLogOutput = async (run: () => Promise<unknown>) => {
+  const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  try {
+    await run();
+    return [...consoleLog.mock.calls, ...consoleError.mock.calls]
+      .flat()
+      .join("\n");
+  } finally {
+    consoleLog.mockRestore();
+    consoleError.mockRestore();
+  }
 };

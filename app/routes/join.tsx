@@ -28,7 +28,7 @@ import {
   validateAndSanitizeEmail,
 } from "../utils";
 import { getUserId, prepareUserSession } from "../session.server";
-import { logError, logInfo } from "../logger.server";
+import { hashEmail, logError, logInfo } from "../logger.server";
 import { withRequestContext } from "../request-handler.server";
 
 export const loader = withRequestContext(
@@ -63,7 +63,9 @@ export const action = withRequestContext(
     const invite = formData.get("invite");
     const redirectTo = safeRedirect(formData.get("redirectTo"), "/tv");
 
-    logInfo("User signup attempt", { email: emailInput as string });
+    logInfo("User signup attempt", {
+      emailHash: hashEmail(typeof emailInput === "string" ? emailInput : ""),
+    });
 
     const errors = {
       email: null,
@@ -167,7 +169,10 @@ export const action = withRequestContext(
       );
     }
 
-    logInfo("User created successfully", { email, userId: user.id });
+    logInfo("User created successfully", {
+      emailHash: hashEmail(email),
+      userId: user.id,
+    });
 
     return response;
   }

@@ -9,11 +9,12 @@ import { render, screen } from "@testing-library/react";
 import type { Navigation } from "react-router";
 
 import Reset, { action, loader } from "./password.reset";
+import { assertIsDataWithResponseInit, captureLogOutput } from "../test-utils";
 import type { RateLimitResult } from "../rate-limiter.server";
 import type { User } from "../models/user.server";
-import { assertIsDataWithResponseInit } from "../test-utils";
 import { checkRateLimit } from "../rate-limiter.server";
 import { getUserId } from "../session.server";
+import { hashEmail } from "../logger.server";
 import { triggerPasswordReset } from "../models/password.server";
 
 vi.mock("react-router", async () => ({
@@ -255,6 +256,31 @@ describe("Password Reset Route", () => {
       });
 
       expect(response).toStrictEqual({ done: true, errors: { email: null } });
+    });
+
+    it("logs a hash of the email instead of the email", async () => {
+      vi.mocked(triggerPasswordReset).mockRejectedValueOnce(
+        new Error("db down")
+      );
+
+      const formData = new FormData();
+      formData.append("email", "foo@example.com");
+
+      const output = await captureLogOutput(() =>
+        action({
+          request: new Request("http://localhost:8080/password/reset", {
+            method: "POST",
+            body: formData,
+          }),
+          context: new RouterContextProvider(),
+          url: new URL("http://localhost"),
+          pattern: "",
+          params: {},
+        })
+      );
+
+      expect(output).toContain(hashEmail("foo@example.com"));
+      expect(output).not.toContain("foo@example.com");
     });
 
     it("should return an error when triggering the reset fails", async () => {

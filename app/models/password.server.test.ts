@@ -1,3 +1,5 @@
+import { captureLogOutput } from "../test-utils";
+import { hashEmail } from "../logger.server";
 import { prisma } from "../__mocks__/db.server";
 import { triggerPasswordReset } from "./password.server";
 
@@ -13,6 +15,23 @@ describe("triggerPasswordReset", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("should log a hash of the email instead of the email", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: "123",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      email: "foo@example.com",
+      plexToken: "e4fe1d61-ab49-4e08-ace4-bc070821e9b1",
+    });
+
+    const output = await captureLogOutput(() =>
+      triggerPasswordReset("foo@example.com")
+    );
+
+    expect(output).toContain(hashEmail("foo@example.com"));
+    expect(output).not.toContain("foo@example.com");
   });
 
   it("should replace the user's pending reset links with one bound to the user's id", async () => {
