@@ -92,12 +92,17 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@postgres:5432/default?sslmode=disable
 
-      - name: 🛠 Setup Database
-        run: vp exec prisma db push
+      - name: 🗄️ Apply migrations
+        run: vp exec prisma migrate deploy
         env:
           DATABASE_URL: postgresql://postgres:postgres@postgres:5432/default?sslmode=disable
 
-      - name: 🌱 Seed the Database
+      - name: 🔍 Check migrations match schema
+        run: vp exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@postgres:5432/default?sslmode=disable
+
+      - name: 🌱 Seed the database
         run: vp exec prisma db seed
         env:
           DATABASE_URL: postgresql://postgres:postgres@postgres:5432/default?sslmode=disable
