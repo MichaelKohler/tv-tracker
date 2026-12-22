@@ -229,6 +229,7 @@ describe("Episode Model", () => {
       userId: "userId",
       archived: false,
     });
+    prisma.episode.findFirst.mockResolvedValue(EPISODE);
     await markEpisodeAsWatched({
       userId: "userId",
       episodeId: "episodeId",
@@ -265,6 +266,43 @@ describe("Episode Model", () => {
       },
     });
   });
+
+  it.each([
+    ["markEpisodeAsWatched", markEpisodeAsWatched],
+    ["markEpisodeAsIgnored", markEpisodeAsIgnored],
+  ])(
+    "%s should throw when episode does not belong to show",
+    async (_name, markEpisode) => {
+      prisma.showOnUser.findFirst.mockResolvedValue({
+        id: "1",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        showId: "showId",
+        userId: "userId",
+        archived: false,
+      });
+      prisma.episode.findFirst.mockResolvedValue(null);
+
+      const error = await markEpisode({
+        userId: "userId",
+        episodeId: "otherShowEpisodeId",
+        showId: "showId",
+      }).catch((e) => e);
+
+      expect(error).toBeInstanceOf(Response);
+      expect(error.status).toBe(404);
+      expect(prisma.episode.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: "otherShowEpisodeId",
+          showId: "showId",
+        },
+        select: {
+          id: true,
+        },
+      });
+      expect(prisma.episodeOnUser.upsert).not.toHaveBeenCalled();
+    }
+  );
 
   it("markEpisodeAsUnwatched should remove entry", async () => {
     prisma.showOnUser.findFirst.mockResolvedValue({
@@ -546,6 +584,7 @@ describe("Episode Model", () => {
       userId: "userId",
       archived: false,
     });
+    prisma.episode.findFirst.mockResolvedValue(EPISODE);
 
     await markEpisodeAsIgnored({
       userId: "userId",
