@@ -247,13 +247,31 @@ describe("Flags", () => {
       expect(mockBooleanFn).toHaveBeenCalledOnce();
     });
 
-    it("returns false for SIGNUP_DISABLED flag on error", async () => {
+    it("returns true for SIGNUP_DISABLED flag on error (signup closed)", async () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockRejectedValue(new Error("Network error"));
 
       const result = await evaluateBoolean(mockRequest, FLAGS.SIGNUP_DISABLED);
 
+      expect(result).equal(true);
+    });
+
+    it("returns true for SIGNUP_DISABLED flag when flipt returns null", async () => {
+      process.env.FLIPT_ENVIRONMENT = "production";
+      mockBooleanFn.mockResolvedValue(null);
+
+      const result = await evaluateBoolean(mockRequest, FLAGS.SIGNUP_DISABLED);
+
+      expect(result).equal(true);
+    });
+
+    it("returns false for SIGNUP_DISABLED flag when FLIPT_ENVIRONMENT is empty", async () => {
+      process.env.FLIPT_ENVIRONMENT = "";
+
+      const result = await evaluateBoolean(mockRequest, FLAGS.SIGNUP_DISABLED);
+
       expect(result).equal(false);
+      expect(mockBooleanFn).not.toHaveBeenCalled();
     });
 
     it("returns true for MAINTENANCE_MODE flag on error (inverted logic)", async () => {
@@ -344,6 +362,14 @@ describe("Flags", () => {
       const result = await evaluateBooleanFromScripts(FLAGS.FETCH_FROM_SOURCE);
 
       expect(result).equal(DEFAULT_FLAG_VALUES[FLAGS.FETCH_FROM_SOURCE]);
+    });
+
+    it("returns true for SIGNUP_DISABLED flag on error", async () => {
+      mockBooleanFn.mockRejectedValue(new Error("Network error"));
+
+      const result = await evaluateBooleanFromScripts(FLAGS.SIGNUP_DISABLED);
+
+      expect(result).equal(true);
     });
 
     it("returns false for unknown flag on error", async () => {
