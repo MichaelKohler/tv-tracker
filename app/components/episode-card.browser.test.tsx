@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { testEpisode, testShow } from "../test-utils";
+import { EPISODE_FALLBACK_IMG_PATH } from "../constants";
 import EpisodeCard from "./episode-card";
 import { VisualTestContainer } from "./visual-test-helper";
 
@@ -52,5 +53,32 @@ describe("EpisodeCard", () => {
     const element = page.getByTestId("episode-card");
     await expect.element(element).toBeInTheDocument();
     await expect(element).toMatchScreenshot("episode-card");
+  });
+
+  it("renders the fallback image when the show has no image", async () => {
+    const { container } = await render(
+      <ul>
+        <EpisodeCard
+          episode={{
+            id: testEpisode.id,
+            name: testEpisode.name,
+            season: testEpisode.season,
+            number: testEpisode.number,
+            airDate: testEpisode.airDate,
+            runtime: testEpisode.runtime,
+            imageUrl: testEpisode.imageUrl,
+            show: { id: testShow.id, name: testShow.name, imageUrl: null },
+          }}
+        />
+      </ul>
+    );
+
+    await expect
+      .element(page.getByText(testShow.name, { exact: false }))
+      .toBeInTheDocument();
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      EPISODE_FALLBACK_IMG_PATH
+    );
   });
 });

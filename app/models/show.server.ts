@@ -13,6 +13,7 @@ import {
   fetchShowWithEmbededEpisodes,
 } from "./maze.server";
 import { htmlToPlainText } from "./html-entities.server";
+import { isUniqueConstraintError } from "./prisma-errors.server";
 
 // Used to update the episodes of shows in the GitHub action
 // We only want to return currently ongoing shows as we otherwise
@@ -310,19 +311,20 @@ export async function removeShowFromUser({
   userId: User["id"];
   showId: Show["id"];
 }) {
-  await prisma.showOnUser.deleteMany({
-    where: {
-      showId,
-      userId,
-    },
-  });
-
-  await prisma.episodeOnUser.deleteMany({
-    where: {
-      showId,
-      userId,
-    },
-  });
+  await prisma.$transaction([
+    prisma.showOnUser.deleteMany({
+      where: {
+        showId,
+        userId,
+      },
+    }),
+    prisma.episodeOnUser.deleteMany({
+      where: {
+        showId,
+        userId,
+      },
+    }),
+  ]);
 }
 
 export async function searchShows(
@@ -385,34 +387,64 @@ export function prepareShow(showResult: TVMazeShowResponse) {
   return { show, episodes };
 }
 
-export async function addShow(userId: User["id"], showId: Show["mazeId"]) {
-  const alreadyExistingShow = await prisma.show.findFirst({
-    where: { mazeId: showId },
+async function findShowIdByMazeId(mazeId: Show["mazeId"]) {
+  return prisma.show.findFirst({
+    where: { mazeId },
+    select: {
+      id: true,
+    },
+  });
+}
+
+async function connectShowToUser(userId: User["id"], showId: Show["id"]) {
+  const alreadyAddedConnection = await prisma.showOnUser.findFirst({
+    where: { userId, showId },
     select: {
       id: true,
     },
   });
 
-  if (alreadyExistingShow) {
-    const alreadyAddedConnection = await prisma.showOnUser.findFirst({
-      where: { userId, showId: alreadyExistingShow.id },
-      select: {
-        id: true,
-      },
-    });
+  if (alreadyAddedConnection) {
+    return;
+  }
 
-    if (alreadyAddedConnection) {
-      return {};
-    }
-
-    // We already have the show, however we still need to add the connection to the user
+  try {
     await prisma.showOnUser.create({
       data: {
-        showId: alreadyExistingShow.id,
+        showId,
         userId,
       },
     });
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) {
+      throw error;
+    }
+  }
+}
 
+async function connectShowCreatedConcurrently(
+  userId: User["id"],
+  mazeId: Show["mazeId"],
+  error: unknown
+) {
+  if (!isUniqueConstraintError(error)) {
+    throw error;
+  }
+
+  const concurrentlyCreatedShow = await findShowIdByMazeId(mazeId);
+
+  if (!concurrentlyCreatedShow) {
+    throw error;
+  }
+
+  await connectShowToUser(userId, concurrentlyCreatedShow.id);
+}
+
+export async function addShow(userId: User["id"], showId: Show["mazeId"]) {
+  const alreadyExistingShow = await findShowIdByMazeId(showId);
+
+  if (alreadyExistingShow) {
+    await connectShowToUser(userId, alreadyExistingShow.id);
     return {};
   }
 
@@ -424,23 +456,27 @@ export async function addShow(userId: User["id"], showId: Show["mazeId"]) {
 
   const { show, episodes } = prepareShow(showResult);
 
-  await prisma.show.create({
-    data: {
-      ...show,
-      users: {
-        create: [
-          {
-            userId,
+  try {
+    await prisma.show.create({
+      data: {
+        ...show,
+        users: {
+          create: [
+            {
+              userId,
+            },
+          ],
+        },
+        episodes: {
+          createMany: {
+            data: episodes ?? [],
           },
-        ],
-      },
-      episodes: {
-        createMany: {
-          data: episodes ?? [],
         },
       },
-    },
-  });
+    });
+  } catch (error) {
+    await connectShowCreatedConcurrently(userId, showId, error);
+  }
 
   return {};
 }

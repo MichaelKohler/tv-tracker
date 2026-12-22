@@ -17,6 +17,7 @@ import {
 } from "../models/passkey.server";
 import { CREDENTIAL_CHANGED_ERROR } from "../models/session.server";
 import { logInfo } from "../logger.server";
+import { readJsonObject } from "../json-body.server";
 import { safeRedirect } from "../utils";
 import { withRequestContext } from "../request-handler.server";
 
@@ -43,7 +44,12 @@ export const action = withRequestContext(
       return data({ error: "No challenge found" }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = await readJsonObject(request);
+
+    if (!body) {
+      return data({ error: "Invalid request body" }, { status: 400 });
+    }
+
     const { credential, redirectTo, remember } = body as {
       credential: AuthenticationResponseJSON;
       redirectTo?: string;

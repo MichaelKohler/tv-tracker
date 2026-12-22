@@ -379,6 +379,7 @@ describe("Episode Model", () => {
           ignored: false,
         },
       ],
+      skipDuplicates: true,
     });
   });
 

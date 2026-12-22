@@ -47,7 +47,7 @@ export default function ShowResult({ show, features }: Props) {
                 {new Date(show.ended).toLocaleDateString()}
               </p>
             )}
-            {show.rating && (
+            {show.rating !== null && (
               <p>
                 <strong>Rating:</strong> {show.rating}
               </p>

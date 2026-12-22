@@ -347,6 +347,7 @@ export async function markAllEpisodesAsWatched({
         ignored: false,
       })
     ),
+    skipDuplicates: true,
   });
 }
 

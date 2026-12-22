@@ -1,5 +1,5 @@
 import { Form, Link, useMatches } from "react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useIsLoggedIn } from "../utils";
 
@@ -26,12 +26,6 @@ export default function Header({
     setPreviousRoute(latestRoute);
     setMenuOpen(false);
   }
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.scrollTo(0, 0);
-    }
-  }, [latestRoute]);
 
   return (
     <header

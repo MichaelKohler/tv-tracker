@@ -142,6 +142,24 @@ describe("Passkey Login Verify Route", () => {
     expect(response.data).toEqual({ error: "No challenge found" });
   });
 
+  it("should return 400 for a malformed JSON body", async () => {
+    vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
+
+    const request = new Request("http://localhost:3000/passkey/login-verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{not json",
+    });
+
+    const response = await action({
+      request,
+    } as ActionFunctionArgs);
+
+    assertIsDataWithResponseInit(response);
+    expect(response.init?.status).toBe(400);
+    expect(response.data).toEqual({ error: "Invalid request body" });
+  });
+
   it("should return error if credential is missing", async () => {
     vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
 
