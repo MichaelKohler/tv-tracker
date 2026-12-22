@@ -1,6 +1,5 @@
 import { useLoaderData, useNavigation } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";
-import { withRequestContext } from "../request-handler.server";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import ShowTiles from "../components/show-tiles";
@@ -9,19 +8,17 @@ import { getSortedArchivedShowsByUserId } from "../models/show.server";
 import { logInfo } from "../logger.server";
 import { requireUserId } from "../session.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    const userId = await requireUserId(request);
-    logInfo("TV archive page accessed", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const userId = await requireUserId(request);
+  logInfo("TV archive page accessed", {});
 
-    const shows = await getSortedArchivedShowsByUserId(userId);
-    const features = {
-      archive: await evaluateBoolean(request, FLAGS.ARCHIVE),
-    };
+  const shows = await getSortedArchivedShowsByUserId(userId);
+  const features = {
+    archive: await evaluateBoolean(request, FLAGS.ARCHIVE),
+  };
 
-    return { shows, features };
-  }
-);
+  return { shows, features };
+};
 
 function Loader() {
   return (

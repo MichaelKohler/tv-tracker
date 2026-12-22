@@ -1,6 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
-import { withRequestContext } from "../request-handler.server";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import UpcomingEpisodesList from "../components/upcoming-episodes-list";
@@ -9,57 +8,28 @@ import { getRecentlyWatchedEpisodes } from "../models/episode.server";
 import { logInfo } from "../logger.server";
 import { requireUserId } from "../session.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    const recentlyWatchedRoute = await evaluateBoolean(
-      request,
-      FLAGS.RECENTLY_WATCHED_ROUTE
-    );
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const recentlyWatchedRoute = await evaluateBoolean(
+    request,
+    FLAGS.RECENTLY_WATCHED_ROUTE
+  );
 
-    if (!recentlyWatchedRoute) {
-      return {
-        episodes: {},
-        features: {
-          recentlyWatchedRoute: false,
-        },
-      };
-    }
-
-    const userId = await requireUserId(request);
-    logInfo("TV recent episodes page accessed", {});
-    const episodes = await getRecentlyWatchedEpisodes(userId);
-
-    const groupedEpisodes = episodes.reduce(
-      (
-        acc: Record<
-          string,
-          {
-            episodes: typeof episodes;
-            totalRuntime: number;
-            episodeCount: number;
-            showCount: number;
-          }
-        >,
-        episode: (typeof episodes)[number]
-      ) => {
-        const month = formatMonthLabel(new Date(episode.date));
-
-        if (!acc[month]) {
-          acc[month] = {
-            episodes: [],
-            totalRuntime: 0,
-            episodeCount: 0,
-            showCount: 0,
-          };
-        }
-
-        acc[month].episodes.push(episode);
-        acc[month].totalRuntime += episode.runtime || 0;
-        acc[month].episodeCount++;
-
-        return acc;
+  if (!recentlyWatchedRoute) {
+    return {
+      episodes: {},
+      features: {
+        recentlyWatchedRoute: false,
       },
-      {} as Record<
+    };
+  }
+
+  const userId = await requireUserId(request);
+  logInfo("TV recent episodes page accessed", {});
+  const episodes = await getRecentlyWatchedEpisodes(userId);
+
+  const groupedEpisodes = episodes.reduce(
+    (
+      acc: Record<
         string,
         {
           episodes: typeof episodes;
@@ -67,25 +37,52 @@ export const loader = withRequestContext(
           episodeCount: number;
           showCount: number;
         }
-      >
-    );
+      >,
+      episode: (typeof episodes)[number]
+    ) => {
+      const month = formatMonthLabel(new Date(episode.date));
 
-    Object.values(groupedEpisodes).forEach(
-      (group: (typeof groupedEpisodes)[string]) => {
-        group.showCount = new Set(
-          group.episodes.map((e: (typeof episodes)[number]) => e.show.id)
-        ).size;
+      if (!acc[month]) {
+        acc[month] = {
+          episodes: [],
+          totalRuntime: 0,
+          episodeCount: 0,
+          showCount: 0,
+        };
       }
-    );
 
-    return {
-      episodes: groupedEpisodes,
-      features: {
-        recentlyWatchedRoute: true,
-      },
-    };
-  }
-);
+      acc[month].episodes.push(episode);
+      acc[month].totalRuntime += episode.runtime || 0;
+      acc[month].episodeCount++;
+
+      return acc;
+    },
+    {} as Record<
+      string,
+      {
+        episodes: typeof episodes;
+        totalRuntime: number;
+        episodeCount: number;
+        showCount: number;
+      }
+    >
+  );
+
+  Object.values(groupedEpisodes).forEach(
+    (group: (typeof groupedEpisodes)[string]) => {
+      group.showCount = new Set(
+        group.episodes.map((e: (typeof episodes)[number]) => e.show.id)
+      ).size;
+    }
+  );
+
+  return {
+    episodes: groupedEpisodes,
+    features: {
+      recentlyWatchedRoute: true,
+    },
+  };
+};
 
 export default function TVUpcoming() {
   const { episodes, features } = useLoaderData<typeof loader>();

@@ -1,11 +1,19 @@
 import "@testing-library/jest-dom";
-import { RouterContextProvider, createRoutesStub } from "react-router";
+import {
+  RouterContextProvider,
+  createRoutesStub,
+  createStaticHandler,
+} from "react-router";
 import { render, screen } from "@testing-library/react";
 
+import {
+  getCorrelationId,
+  memoizeSessionLookup,
+} from "./request-context.server";
 import { getUser } from "./session.server";
 import { useIsLoggedIn } from "./utils";
 
-import { ErrorBoundary, loader } from "./root";
+import { ErrorBoundary, loader, middleware } from "./root";
 
 vi.mock("./db.server");
 vi.mock("./flags.server");
@@ -75,6 +83,41 @@ describe("root loader", () => {
     vi.mocked(getUser).mockRejectedValue(forcedLogout);
 
     await expect(callLoader()).rejects.toBe(forcedLogout);
+  });
+});
+
+describe("root middleware", () => {
+  it("shares one request context across parallel loaders", async () => {
+    const correlationIds: string[] = [];
+    const lookupSession = vi.fn<() => Promise<string | undefined>>(
+      async () => "user-1"
+    );
+    const probeLoader = async () => {
+      correlationIds.push(getCorrelationId());
+      return memoizeSessionLookup("session-token", lookupSession);
+    };
+    const handler = createStaticHandler([
+      {
+        id: "root",
+        path: "/",
+        middleware,
+        loader: probeLoader,
+        children: [{ id: "child", index: true, loader: probeLoader }],
+      },
+    ]);
+
+    await handler.query(request, {
+      requestContext: new RouterContextProvider(),
+      generateMiddlewareResponse: async (query) => {
+        await query(request);
+        return new Response();
+      },
+    });
+
+    expect(correlationIds).toHaveLength(2);
+    expect(correlationIds[0]).not.toBe("no-context");
+    expect(correlationIds[1]).toBe(correlationIds[0]);
+    expect(lookupSession).toHaveBeenCalledTimes(1);
   });
 });
 

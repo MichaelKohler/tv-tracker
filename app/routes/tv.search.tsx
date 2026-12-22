@@ -14,75 +14,70 @@ import { addShow, searchShows } from "../models/show.server";
 import { logError, logInfo } from "../logger.server";
 import ShowResults from "../components/show-results";
 import { requireUserId } from "../session.server";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    const userId = await requireUserId(request);
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const userId = await requireUserId(request);
 
-    logInfo("TV search loader accessed", {});
+  logInfo("TV search loader accessed", {});
 
-    const features = {
-      search: await evaluateBoolean(request, FLAGS.SEARCH),
-      addShow: await evaluateBoolean(request, FLAGS.ADD_SHOW),
-    };
+  const features = {
+    search: await evaluateBoolean(request, FLAGS.SEARCH),
+    addShow: await evaluateBoolean(request, FLAGS.ADD_SHOW),
+  };
 
-    if (!features.search) {
-      return { shows: [], features };
-    }
+  if (!features.search) {
+    return { shows: [], features };
+  }
 
-    const url = new URL(request.url);
-    const search = new URLSearchParams(url.search);
-    const query = search.get("query");
+  const url = new URL(request.url);
+  const search = new URLSearchParams(url.search);
+  const query = search.get("query");
 
-    const shows = await searchShows(query, userId);
+  const shows = await searchShows(query, userId);
 
-    logInfo("TV search completed", {
-      query,
-      resultsCount: shows.length,
+  logInfo("TV search completed", {
+    query,
+    resultsCount: shows.length,
+  });
+
+  return { shows, features };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const addShowEnabled = await evaluateBoolean(request, FLAGS.ADD_SHOW);
+  if (!addShowEnabled) {
+    return data({ error: "ADDING_SHOW_DISABLED" }, { status: 403 });
+  }
+
+  const userId = await requireUserId(request);
+  const formData = await request.formData();
+  const showId = formData.get("showId");
+
+  if (typeof showId !== "string" || !/^\d+$/.test(showId)) {
+    return data({ error: "ADDING_SHOW_FAILED" }, { status: 400 });
+  }
+
+  logInfo("Adding show to watchlist", { showId });
+
+  try {
+    await addShow(userId, showId);
+    logInfo("Show added to watchlist successfully", {
+      showId,
     });
-
-    return { shows, features };
-  }
-);
-
-export const action = withRequestContext(
-  async ({ request }: ActionFunctionArgs) => {
-    const addShowEnabled = await evaluateBoolean(request, FLAGS.ADD_SHOW);
-    if (!addShowEnabled) {
-      return data({ error: "ADDING_SHOW_DISABLED" }, { status: 403 });
-    }
-
-    const userId = await requireUserId(request);
-    const formData = await request.formData();
-    const showId = formData.get("showId");
-
-    if (typeof showId !== "string" || !/^\d+$/.test(showId)) {
-      return data({ error: "ADDING_SHOW_FAILED" }, { status: 400 });
-    }
-
-    logInfo("Adding show to watchlist", { showId });
-
-    try {
-      await addShow(userId, showId);
-      logInfo("Show added to watchlist successfully", {
+  } catch (error) {
+    logError(
+      "Failed to add show to user's watchlist",
+      {
         showId,
-      });
-    } catch (error) {
-      logError(
-        "Failed to add show to user's watchlist",
-        {
-          showId,
-        },
-        error
-      );
+      },
+      error
+    );
 
-      return data({ error: "ADDING_SHOW_FAILED" }, { status: 500 });
-    }
-
-    return redirect("/tv");
+    return data({ error: "ADDING_SHOW_FAILED" }, { status: 500 });
   }
-);
+
+  return redirect("/tv");
+};
 
 export default function TVSearch() {
   const { shows, features } = useLoaderData<typeof loader>();

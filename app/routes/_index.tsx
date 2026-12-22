@@ -11,30 +11,24 @@ import { FLAGS, evaluateBoolean } from "../flags.server";
 import { getUserId } from "../session.server";
 import { logInfo } from "../logger.server";
 import { useIsLoggedIn } from "../utils";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    logInfo("Landing page accessed", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  logInfo("Landing page accessed", {});
 
-    const userId = await getUserId(request);
-    if (userId) {
-      logInfo("User already logged in, redirecting to /tv", {});
-      return redirect("/tv");
-    }
-
-    const signupDisabled = await evaluateBoolean(
-      request,
-      FLAGS.SIGNUP_DISABLED
-    );
-
-    return {
-      features: {
-        signup: !signupDisabled,
-      },
-    };
+  const userId = await getUserId(request);
+  if (userId) {
+    logInfo("User already logged in, redirecting to /tv", {});
+    return redirect("/tv");
   }
-);
+
+  const signupDisabled = await evaluateBoolean(request, FLAGS.SIGNUP_DISABLED);
+
+  return {
+    features: {
+      signup: !signupDisabled,
+    },
+  };
+};
 
 export default function Index() {
   const isLoggedIn = useIsLoggedIn();

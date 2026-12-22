@@ -17,79 +17,74 @@ import { checkRateLimit } from "../rate-limiter.server";
 import { getUserId } from "../session.server";
 import { triggerPasswordReset } from "../models/password.server";
 import { validateAndSanitizeEmail } from "../utils";
-import { withRequestContext } from "../request-handler.server";
 
-export const loader = withRequestContext(
-  async ({ request }: LoaderFunctionArgs) => {
-    logInfo("Password reset page accessed", {});
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  logInfo("Password reset page accessed", {});
 
-    const userId = await getUserId(request);
-    // Instead of using the password reset request form for logged in
-    // users, use the change password form directly
-    if (userId) {
-      logInfo("User already logged in, redirecting to account", {});
-      return redirect("/account");
-    }
-    return {};
+  const userId = await getUserId(request);
+  // Instead of using the password reset request form for logged in
+  // users, use the change password form directly
+  if (userId) {
+    logInfo("User already logged in, redirecting to account", {});
+    return redirect("/account");
   }
-);
+  return {};
+};
 
-export const action = withRequestContext(
-  async ({ request }: ActionFunctionArgs) => {
-    const formData = await request.formData();
-    const email = validateAndSanitizeEmail(formData.get("email"));
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const formData = await request.formData();
+  const email = validateAndSanitizeEmail(formData.get("email"));
 
-    const errors = {
-      email: null,
-    };
+  const errors = {
+    email: null,
+  };
 
-    if (!email) {
-      return data(
-        { errors: { email: "Email is invalid" }, done: false },
-        { status: 400 }
-      );
-    }
-
-    logInfo("Password reset requested", { emailHash: hashEmail(email) });
-
-    const { limited, retryAfterSeconds } = checkRateLimit(
-      `password-reset:${email}`,
-      3,
-      60 * 60 * 1000
+  if (!email) {
+    return data(
+      { errors: { email: "Email is invalid" }, done: false },
+      { status: 400 }
     );
-    if (limited) {
-      return data(
-        {
-          errors: { email: null },
-          done: true,
-        },
-        { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
-      );
-    }
-
-    try {
-      await triggerPasswordReset(email);
-    } catch (error) {
-      logError(
-        "Failed to trigger password reset",
-        { emailHash: hashEmail(email) },
-        error
-      );
-      return data(
-        {
-          errors: {
-            email:
-              "We could not send the password reset email. Please try again later.",
-          },
-          done: false,
-        },
-        { status: 500 }
-      );
-    }
-
-    return { done: true, errors };
   }
-);
+
+  logInfo("Password reset requested", { emailHash: hashEmail(email) });
+
+  const { limited, retryAfterSeconds } = checkRateLimit(
+    `password-reset:${email}`,
+    3,
+    60 * 60 * 1000
+  );
+  if (limited) {
+    return data(
+      {
+        errors: { email: null },
+        done: true,
+      },
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+    );
+  }
+
+  try {
+    await triggerPasswordReset(email);
+  } catch (error) {
+    logError(
+      "Failed to trigger password reset",
+      { emailHash: hashEmail(email) },
+      error
+    );
+    return data(
+      {
+        errors: {
+          email:
+            "We could not send the password reset email. Please try again later.",
+        },
+        done: false,
+      },
+      { status: 500 }
+    );
+  }
+
+  return { done: true, errors };
+};
 
 export function meta(): ReturnType<MetaFunction> {
   return [
