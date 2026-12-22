@@ -121,7 +121,7 @@ vp run validate      # Runs: test, lint, format, and e2e tests in parallel
 vp run test:e2e     # setup → run → teardown
 
 # Manual E2E control
-vp run test:e2e:setup     # Starts PostgreSQL container, retries schema push for up to 60s, fails if it never succeeds
+vp run test:e2e:setup     # Starts PostgreSQL container, retries `prisma migrate deploy` for up to 60s, fails if it never succeeds, then seeds
 vp run test:e2e:run       # Runs Playwright tests
 vp run test:e2e:teardown  # Cleanup containers
 vp run test:e2e:report    # View test results
@@ -129,31 +129,19 @@ vp run test:e2e:report    # View test results
 
 **E2E Requirements**: Docker must be running. Uses `docker-compose.e2e.yml` with PostgreSQL 18 on port 5433 and Mailpit (SMTP on port 1025, web inbox on port 8025). Password reset tests read the reset emails from the Mailpit web inbox. Port 5173 must be free, because Playwright reuses any server already running there, and a dev server started with `.env` has neither the E2E database nor Mailpit.
 
-#### Running E2E Tests as an AI Agent
+#### Database Migrations
 
-`vp run test:e2e` and `vp run validate` fail when run by an AI agent. `test:e2e:setup` runs `prisma db push --accept-data-loss`, and Prisma refuses that flag when it detects an AI agent unless the user has given explicit consent. The script hides stderr, so the only visible symptoms are about 30 `Waiting for PostgreSQL` lines followed by this misleading seed error:
+Production applies `prisma/migrations/` with `prisma migrate deploy`. The E2E setup, locally and in CI, builds its database the same way, so the E2E tests run against the migrated schema. CI then runs `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` and fails when the migrations and `schema.prisma` have drifted apart.
 
-```
-The table `public.EpisodeOnUser` does not exist in the current database.
-```
-
-Do not set `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` without the user's explicit consent. The flag isn't needed on a freshly created E2E database, so run these steps instead:
+Every change to `schema.prisma` therefore needs a new migration in `prisma/migrations/<timestamp>_<name>/migration.sql`. To write its SQL, start the E2E database with the migrations applied (`vp run test:e2e:setup`), then run:
 
 ```bash
-vp check
-vp test --run
-
-export PATH="$PWD/node_modules/.bin:$PATH"  # the seed command needs tsx on PATH
-docker compose -f docker-compose.e2e.yml up -d
-until docker exec tv-tracker-postgres-1 pg_isready -U tv_tracker -q; do sleep 2; done
-sleep 2  # the first pg_isready can succeed during PostgreSQL's init restart
-node --env-file=.env.e2e ./node_modules/prisma/build/index.js db push
-node --env-file=.env.e2e ./node_modules/prisma/build/index.js db seed
-vp run test:e2e:run
-vp run test:e2e:teardown
+node --env-file=.env.e2e ./node_modules/prisma/build/index.js migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script
 ```
 
-Without `--accept-data-loss`, `db push` refuses destructive changes. Keep `--env-file=.env.e2e` on every Prisma command: without it, Prisma uses `.env`, and the seed deletes data from the development database. Run teardown even when tests fail, because a failed run leaves the E2E container running.
+`migrate deploy` fails with `P3005` on an E2E database left over from the earlier `db push` setup. Run `vp run test:e2e:teardown` to remove it.
+
+Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E database: without it, Prisma uses `.env`, and the seed deletes data from the development database. Run teardown even when tests fail, because a failed run leaves the E2E container running.
 
 ## Project Structure & Key Files
 
