@@ -59,6 +59,53 @@ async function parseJSONResponse<T>(
   }
 }
 
+const RATE_LIMITED_STATUS = 429;
+const DEFAULT_MAX_RATE_LIMIT_RETRIES = 3;
+const DEFAULT_RATE_LIMIT_DELAY_MS = 5000;
+
+interface RateLimitRetryOptions {
+  maxRetries?: number;
+  retryDelayMs?: number;
+}
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export async function fetchJSONWithRateLimitRetry<T>(
+  url: string,
+  {
+    maxRetries = DEFAULT_MAX_RATE_LIMIT_RETRIES,
+    retryDelayMs = DEFAULT_RATE_LIMIT_DELAY_MS,
+  }: RateLimitRetryOptions = {}
+): Promise<T> {
+  for (let retry = 0; ; retry++) {
+    const response = await fetchWithTimeout(url);
+
+    if (response.status !== RATE_LIMITED_STATUS) {
+      if (!response.ok) {
+        throw new TVMazeAPIError(
+          `Request failed with ${response.status} ${response.statusText} for URL: ${url}`,
+          response.status
+        );
+      }
+
+      return parseJSONResponse<T>(response, url);
+    }
+
+    if (retry >= maxRetries) {
+      throw new TVMazeAPIError(
+        `Still rate limited after ${maxRetries} retries for URL: ${url}`,
+        response.status
+      );
+    }
+
+    console.error(
+      `Rate limited, waiting ${retryDelayMs}ms (retry ${retry + 1}/${maxRetries})`
+    );
+    await wait(retryDelayMs);
+  }
+}
+
 export async function fetchShowWithEmbededEpisodes(
   showId: Show["mazeId"]
 ): Promise<TVMazeShowResponse> {
