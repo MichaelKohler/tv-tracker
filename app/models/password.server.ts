@@ -6,14 +6,14 @@ import {
   hashPasswordResetToken,
   revokePasswordResets,
 } from "./user.server";
+import { hashEmail, logInfo } from "../logger.server";
 import type { Prisma } from "../generated/prisma";
 import { lockUser } from "./session.server";
-import { logInfo } from "../logger.server";
 import { prisma } from "../db.server";
 import { sendPasswordResetMail } from "./mail.server";
 
 export async function triggerPasswordReset(email: User["email"]) {
-  logInfo("Password reset triggered", { email });
+  logInfo("Password reset triggered", { emailHash: hashEmail(email) });
 
   // Always generate a token to maintain consistent timing
   const token = randomUUID();
@@ -34,7 +34,7 @@ export async function triggerPasswordReset(email: User["email"]) {
       });
     });
 
-    logInfo("Password reset entry created", { email });
+    logInfo("Password reset entry created", { emailHash: hashEmail(email) });
 
     await sendPasswordResetMail({ email, token });
   } else {

@@ -1,4 +1,19 @@
+import { createHmac } from "node:crypto";
+import invariant from "tiny-invariant";
+
 import { getCorrelationId, getUserId } from "./request-context.server";
+
+const EMAIL_HASH_LENGTH = 16;
+
+export function hashEmail(email: string): string {
+  const secret = process.env.SESSION_SECRET;
+  invariant(secret, "SESSION_SECRET must be set");
+
+  return createHmac("sha256", secret)
+    .update(email.trim().toLowerCase())
+    .digest("hex")
+    .slice(0, EMAIL_HASH_LENGTH);
+}
 
 type LogContext = Record<string, unknown>;
 

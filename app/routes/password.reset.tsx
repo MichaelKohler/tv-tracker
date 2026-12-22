@@ -12,7 +12,7 @@ import {
   useNavigation,
 } from "react-router";
 
-import { logError, logInfo } from "../logger.server";
+import { hashEmail, logError, logInfo } from "../logger.server";
 import { checkRateLimit } from "../rate-limiter.server";
 import { getUserId } from "../session.server";
 import { triggerPasswordReset } from "../models/password.server";
@@ -50,7 +50,7 @@ export const action = withRequestContext(
       );
     }
 
-    logInfo("Password reset requested", { email });
+    logInfo("Password reset requested", { emailHash: hashEmail(email) });
 
     const { limited, retryAfterSeconds } = checkRateLimit(
       `password-reset:${email}`,
@@ -70,7 +70,11 @@ export const action = withRequestContext(
     try {
       await triggerPasswordReset(email);
     } catch (error) {
-      logError("Failed to trigger password reset", { email }, error);
+      logError(
+        "Failed to trigger password reset",
+        { emailHash: hashEmail(email) },
+        error
+      );
       return data(
         {
           errors: {

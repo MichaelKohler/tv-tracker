@@ -2,7 +2,7 @@ import type { Passkey, PasswordReset, User } from "@prisma/client";
 import { createTransport } from "nodemailer";
 import striptags from "striptags";
 
-import { logError, logInfo } from "../logger.server";
+import { hashEmail, logError, logInfo } from "../logger.server";
 
 export async function sendPasswordResetMail({
   email,
@@ -16,7 +16,7 @@ export async function sendPasswordResetMail({
 
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_EMAIL || !SMTP_PASSWORD) {
     logInfo("SMTP not configured - password reset email will not be sent", {
-      email,
+      emailHash: hashEmail(email),
       missingConfig: {
         SMTP_HOST: !SMTP_HOST,
         SMTP_PORT: !SMTP_PORT,
@@ -133,12 +133,14 @@ This is an automated security notification from TV Tracker.`;
 
   try {
     await transporter.sendMail(message);
-    logInfo("Password reset email sent successfully", { email });
+    logInfo("Password reset email sent successfully", {
+      emailHash: hashEmail(email),
+    });
   } catch (error) {
     logError(
       "Failed to send password reset email",
       {
-        email,
+        emailHash: hashEmail(email),
         smtpHost: SMTP_HOST,
         smtpPort: SMTP_PORT,
       },
@@ -162,7 +164,7 @@ export async function sendPasskeyCreatedMail({
 
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_EMAIL || !SMTP_PASSWORD) {
     logInfo("SMTP not configured - passkey created email will not be sent", {
-      email,
+      emailHash: hashEmail(email),
       missingConfig: {
         SMTP_HOST: !SMTP_HOST,
         SMTP_PORT: !SMTP_PORT,
@@ -288,12 +290,15 @@ This is an automated security notification from TV Tracker.`;
 
   try {
     await transporter.sendMail(message);
-    logInfo("Passkey created email sent successfully", { email, passkeyName });
+    logInfo("Passkey created email sent successfully", {
+      emailHash: hashEmail(email),
+      passkeyName,
+    });
   } catch (error) {
     logError(
       "Failed to send passkey created email",
       {
-        email,
+        emailHash: hashEmail(email),
         passkeyName,
         smtpHost: SMTP_HOST,
         smtpPort: SMTP_PORT,
