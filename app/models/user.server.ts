@@ -1,6 +1,12 @@
-import type { Invite, Password, User } from "@prisma/client";
 import { compare, hash } from "bcrypt";
 import { createHash, randomUUID } from "crypto";
+
+import type {
+  Invite,
+  Password,
+  Prisma,
+  User,
+} from "../generated/prisma/client";
 
 import {
   type NewSession,
@@ -9,10 +15,9 @@ import {
   revokeUserSessions,
   writeNewSession,
 } from "./session.server";
-import type { Prisma } from "../generated/prisma";
 import { prisma } from "../db.server";
 
-export type { User } from "@prisma/client";
+export type { User } from "../generated/prisma/client";
 
 const ONE_HOUR_MS = 1 * 60 * 60 * 1000;
 const BCRYPT_ROUNDS = 10;

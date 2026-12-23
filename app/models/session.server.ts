@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { compare } from "bcrypt";
 
-import type { Prisma } from "../generated/prisma";
+import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db.server";
 
 const SESSION_TOKEN_BYTES = 32;

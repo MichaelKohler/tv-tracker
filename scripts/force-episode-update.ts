@@ -1,4 +1,4 @@
-import type { Episode, Show } from "@prisma/client";
+import type { Episode, Show } from "../app/generated/prisma/client";
 
 import { FLAGS, evaluateBooleanFromScripts } from "../app/flags.server";
 import { type TVMazeEpisodeResponse } from "../app/types/tvmaze";

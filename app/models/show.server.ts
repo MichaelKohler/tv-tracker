@@ -1,4 +1,4 @@
-import type { Show, User } from "@prisma/client";
+import type { Show, User } from "../generated/prisma/client";
 
 import {
   TVMazeEpisodeResponse,

@@ -31,7 +31,7 @@ describe("Passkey Reauth Options Route", () => {
   const mockUser = {
     id: "user-123",
     email: "test@example.com",
-    plexToken: null,
+    plexToken: "plex-token",
     createdAt: new Date(),
     updatedAt: new Date(),
   };

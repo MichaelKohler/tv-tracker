@@ -1,7 +1,8 @@
 import type { LoaderFunctionArgs } from "react-router";
-import type { Passkey } from "@prisma/client";
 import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/server";
 import { generateRegistrationOptions } from "@simplewebauthn/server";
+
+import type { Passkey } from "../generated/prisma/browser";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import {

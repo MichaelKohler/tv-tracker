@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import type { Show } from "@prisma/client";
+import type { Show } from "../generated/prisma/browser";
 
 export interface Props {
   show: Pick<Show, "id" | "name" | "imageUrl"> & {

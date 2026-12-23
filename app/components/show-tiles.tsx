@@ -1,4 +1,4 @@
-import type { Show } from "@prisma/client";
+import type { Show } from "../generated/prisma/browser";
 
 import ShowTile from "./show-tile";
 

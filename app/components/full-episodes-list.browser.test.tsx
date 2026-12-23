@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import type { Episode, Show } from "@prisma/client";
+import type { Episode, Show } from "../generated/prisma/browser";
 
 import FullEpisodesList from "./full-episodes-list";
 import { VisualTestContainer } from "./visual-test-helper";

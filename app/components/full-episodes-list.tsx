@@ -1,4 +1,4 @@
-import type { Episode, Show } from "@prisma/client";
+import type { Episode, Show } from "../generated/prisma/browser";
 
 import { padNumber } from "../utils";
 

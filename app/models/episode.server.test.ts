@@ -305,6 +305,7 @@ describe("Episode Model", () => {
   it("markEpisodeAsUnwatched should remove entry", async () => {
     prisma.showOnUser.findFirst.mockResolvedValue({
       id: "1",
+      archived: false,
       createdAt: new Date(),
       updatedAt: new Date(),
       showId: "showId",

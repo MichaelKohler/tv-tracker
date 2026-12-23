@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Show } from "@prisma/client";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+
+import type { Show } from "../generated/prisma/browser";
 
 import ShowTiles from "./show-tiles";
 import { VisualTestContainer } from "./visual-test-helper";

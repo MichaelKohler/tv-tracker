@@ -1,4 +1,4 @@
-import type { Episode, Show } from "@prisma/client";
+import type { Episode, Show } from "../app/generated/prisma/client";
 
 import { prisma } from "../app/db.server";
 

@@ -66,14 +66,20 @@ describe("TV Archive Route", () => {
 
   it("renders page with shows", async () => {
     vi.mocked(useLoaderData<typeof loader>).mockReturnValue({
-      shows: Promise.resolve([
+      shows: [
         {
+          id: "show-1",
+          name: "Show 1",
+          imageUrl: null,
           unwatchedEpisodesCount: 3,
         },
         {
+          id: "show-2",
+          name: "Show 2",
+          imageUrl: null,
           unwatchedEpisodesCount: 4,
         },
-      ]),
+      ],
       features: {
         archive: true,
       },

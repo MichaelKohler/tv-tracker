@@ -1,5 +1,6 @@
-import type { User } from "@prisma/client";
 import { randomUUID } from "crypto";
+
+import type { Prisma, User } from "../generated/prisma/client";
 
 import {
   getUserByEmail,
@@ -7,7 +8,6 @@ import {
   revokePasswordResets,
 } from "./user.server";
 import { hashEmail, logInfo } from "../logger.server";
-import type { Prisma } from "../generated/prisma";
 import { lockUser } from "./session.server";
 import { prisma } from "../db.server";
 import { sendPasswordResetMail } from "./mail.server";

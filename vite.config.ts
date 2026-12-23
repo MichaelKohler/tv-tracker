@@ -1,14 +1,10 @@
 import { defineConfig } from "vite-plus";
-import { fileURLToPath } from "node:url";
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   build: {
     sourcemap: true,
-    commonjsOptions: {
-      include: [/app\/generated\/prisma/, /node_modules/],
-    },
   },
   fmt: {
     trailingComma: "es5",
@@ -83,13 +79,6 @@ export default defineConfig({
     },
   },
   plugins: [tailwindcss(), !process.env.VITEST && reactRouter()],
-  resolve: {
-    alias: {
-      "@prisma/client": fileURLToPath(
-        new URL("./app/prisma-client.server.ts", import.meta.url)
-      ),
-    },
-  },
   staged: {
     "*": "vp check --fix",
   },

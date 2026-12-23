@@ -1,4 +1,4 @@
-import type { Episode, Show, User } from "@prisma/client";
+import type { Episode, Show, User } from "../generated/prisma/client";
 
 import {
   formatMonthKeyLabel,
