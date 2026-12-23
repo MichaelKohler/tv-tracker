@@ -14,7 +14,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const shows = await getSortedArchivedShowsByUserId(userId);
   const features = {
-    archive: await evaluateBoolean(request, FLAGS.ARCHIVE),
+    archive: await evaluateBoolean(FLAGS.ARCHIVE, userId),
   };
 
   return { shows, features };

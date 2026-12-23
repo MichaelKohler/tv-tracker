@@ -21,7 +21,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return redirect("/tv");
   }
 
-  const signupDisabled = await evaluateBoolean(request, FLAGS.SIGNUP_DISABLED);
+  const signupDisabled = await evaluateBoolean(FLAGS.SIGNUP_DISABLED, userId);
 
   return {
     features: {

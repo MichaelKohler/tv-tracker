@@ -13,6 +13,7 @@ import {
   clearPasskeyChallenges,
   getPasskeyChallenge,
   getPasskeyReauthChallenge,
+  getUserId,
   requireUser,
   sessionStorage,
 } from "../session.server";
@@ -31,8 +32,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   logInfo("Passkey registration verification started", {});
 
   const passkeyRegistrationEnabled = await evaluateBoolean(
-    request,
-    FLAGS.PASSKEY_REGISTRATION
+    FLAGS.PASSKEY_REGISTRATION,
+    await getUserId(request)
   );
 
   if (!passkeyRegistrationEnabled) {

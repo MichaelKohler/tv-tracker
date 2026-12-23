@@ -50,8 +50,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   }
 
   const [markAllAsWatched, archive] = await Promise.all([
-    evaluateBoolean(request, FLAGS.MARK_ALL_AS_WATCHED),
-    evaluateBoolean(request, FLAGS.ARCHIVE),
+    evaluateBoolean(FLAGS.MARK_ALL_AS_WATCHED, userId),
+    evaluateBoolean(FLAGS.ARCHIVE, userId),
   ]);
 
   logInfo("Show details loaded successfully", {

@@ -19,9 +19,9 @@ import {
 import React from "react";
 
 import { FLAGS, evaluateBoolean } from "./flags.server";
+import { getUser, getUserId } from "./session.server";
 import Footer from "./components/footer";
 import Header from "./components/header";
-import { getUser } from "./session.server";
 import { requestContextMiddleware } from "./request-context.server";
 import tailwindStylesheetUrl from "./styles/tailwind.css?url";
 
@@ -51,6 +51,7 @@ export function meta(): ReturnType<MetaFunction> {
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const userId = await getUserId(request);
   const [
     maintenanceModeDisabled,
     upcomingRoute,
@@ -58,11 +59,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     statsRoute,
     archiveEnabled,
   ] = await Promise.all([
-    evaluateBoolean(request, FLAGS.MAINTENANCE_MODE),
-    evaluateBoolean(request, FLAGS.UPCOMING_ROUTE),
-    evaluateBoolean(request, FLAGS.RECENTLY_WATCHED_ROUTE),
-    evaluateBoolean(request, FLAGS.STATS_ROUTE),
-    evaluateBoolean(request, FLAGS.ARCHIVE),
+    evaluateBoolean(FLAGS.MAINTENANCE_MODE, userId),
+    evaluateBoolean(FLAGS.UPCOMING_ROUTE, userId),
+    evaluateBoolean(FLAGS.RECENTLY_WATCHED_ROUTE, userId),
+    evaluateBoolean(FLAGS.STATS_ROUTE, userId),
+    evaluateBoolean(FLAGS.ARCHIVE, userId),
   ]);
 
   return {

@@ -16,7 +16,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const shows = getSortedShowsByUserId(userId);
   const features = {
-    search: await evaluateBoolean(request, FLAGS.SEARCH),
+    search: await evaluateBoolean(FLAGS.SEARCH, userId),
   };
 
   return { shows, features };

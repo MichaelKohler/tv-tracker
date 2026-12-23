@@ -12,7 +12,7 @@ import { getUserByPlexToken } from "../models/user.server";
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   logInfo("Plex webhook received");
 
-  const plexEnabled = await evaluateBoolean(request, FLAGS.PLEX);
+  const plexEnabled = await evaluateBoolean(FLAGS.PLEX, undefined);
   if (!plexEnabled) {
     return {};
   }

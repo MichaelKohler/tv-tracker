@@ -140,10 +140,7 @@ describe("Plex token route", () => {
       showId: mockShow.id,
     });
     expect(response).toEqual({});
-    expect(evaluateBoolean).toHaveBeenCalledWith(
-      expect.any(Request),
-      FLAGS.PLEX
-    );
+    expect(evaluateBoolean).toHaveBeenCalledWith(FLAGS.PLEX, undefined);
   });
 
   it("returns empty object if feature is disabled", async () => {

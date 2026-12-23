@@ -924,8 +924,8 @@ describe("Account Route", () => {
         });
 
         expect(evaluateBoolean).toHaveBeenCalledWith(
-          expect.any(Request),
-          "password-change"
+          "password-change",
+          undefined
         );
         expect(response.init?.status).toBe(403);
         expect(response.data.errors.generic).toBe(
@@ -947,15 +947,9 @@ describe("Account Route", () => {
         params: {},
       });
 
-      expect(evaluateBoolean).toHaveBeenCalledWith(
-        expect.any(Request),
-        "password-change"
-      );
-      expect(evaluateBoolean).toHaveBeenCalledWith(
-        expect.any(Request),
-        "delete-account"
-      );
-      expect(evaluateBoolean).toHaveBeenCalledWith(expect.any(Request), "plex");
+      expect(evaluateBoolean).toHaveBeenCalledWith("password-change", "123");
+      expect(evaluateBoolean).toHaveBeenCalledWith("delete-account", "123");
+      expect(evaluateBoolean).toHaveBeenCalledWith("plex", "123");
     });
 
     it("should throw if there is no user and no token", async () => {

@@ -20,6 +20,7 @@ import {
 import {
   clearPasskeyReauthChallenge,
   getPasskeyReauthChallenge,
+  getUserId,
   logout,
   logoutAllDevices,
   prepareSessionRotation,
@@ -49,7 +50,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       webhookUrl: null,
       passkeys: [],
       features: {
-        passwordChange: await evaluateBoolean(request, FLAGS.PASSWORD_CHANGE),
+        passwordChange: await evaluateBoolean(
+          FLAGS.PASSWORD_CHANGE,
+          await getUserId(request)
+        ),
         passkeyRegistration: false,
         deleteAccount: false,
         plex: false,
@@ -63,13 +67,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const webhookUrl = url.origin + "/plex/" + user.plexToken;
 
   const features = {
-    passwordChange: await evaluateBoolean(request, FLAGS.PASSWORD_CHANGE),
+    passwordChange: await evaluateBoolean(FLAGS.PASSWORD_CHANGE, user.id),
     passkeyRegistration: await evaluateBoolean(
-      request,
-      FLAGS.PASSKEY_REGISTRATION
+      FLAGS.PASSKEY_REGISTRATION,
+      user.id
     ),
-    deleteAccount: await evaluateBoolean(request, FLAGS.DELETE_ACCOUNT),
-    plex: await evaluateBoolean(request, FLAGS.PLEX),
+    deleteAccount: await evaluateBoolean(FLAGS.DELETE_ACCOUNT, user.id),
+    plex: await evaluateBoolean(FLAGS.PLEX, user.id),
   };
 
   const passkeys = await getPasskeysByUserId(user.id);
@@ -138,7 +142,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "reset-plex-token") {
     const user = await requireUser(request);
 
-    if (!(await evaluateBoolean(request, FLAGS.PLEX))) {
+    if (!(await evaluateBoolean(FLAGS.PLEX, user.id))) {
       return data(
         {
           errors: {
@@ -496,8 +500,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const passwordChangeEnabled = await evaluateBoolean(
-    request,
-    FLAGS.PASSWORD_CHANGE
+    FLAGS.PASSWORD_CHANGE,
+    await getUserId(request)
   );
 
   if (!passwordChangeEnabled) {

@@ -40,7 +40,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return redirect("/");
   }
 
-  const signupDisabled = await evaluateBoolean(request, FLAGS.SIGNUP_DISABLED);
+  const signupDisabled = await evaluateBoolean(FLAGS.SIGNUP_DISABLED, userId);
 
   return {
     features: {
@@ -85,7 +85,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  const signupDisabled = await evaluateBoolean(request, FLAGS.SIGNUP_DISABLED);
+  const signupDisabled = await evaluateBoolean(
+    FLAGS.SIGNUP_DISABLED,
+    await getUserId(request)
+  );
 
   const email = validateAndSanitizeEmail(emailInput);
   if (!email) {

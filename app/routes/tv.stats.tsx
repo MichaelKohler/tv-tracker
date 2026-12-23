@@ -12,13 +12,16 @@ import {
   getUnwatchedEpisodesCountForUser,
   getWatchedEpisodesCountForUser,
 } from "../models/episode.server";
+import { getUserId, requireUserId } from "../session.server";
 import { logError, logInfo } from "../logger.server";
 import MonthlyEpisodesChart from "../components/monthly-episodes-chart";
 import StatCard from "../components/stat-card";
-import { requireUserId } from "../session.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const statsRoute = await evaluateBoolean(request, FLAGS.STATS_ROUTE);
+  const statsRoute = await evaluateBoolean(
+    FLAGS.STATS_ROUTE,
+    await getUserId(request)
+  );
 
   if (!statsRoute) {
     return {

@@ -69,15 +69,16 @@ This project uses [flipt.io](https://flipt.io) for feature flag management, enab
 
 #### Checking Flags in Code
 
-**In loaders/actions (with request object):**
+**In loaders/actions:** pass the user ID, or `undefined` for a logged-out visitor. Flipt uses it as the entity ID. `flags.server.ts` doesn't import the session module, so scripts can load it without `SESSION_SECRET`.
 
 ```typescript
 export async function loader({ request }: LoaderFunctionArgs) {
-  const isSearchEnabled = await evaluateBoolean(request, FLAGS.SEARCH);
+  const userId = await getUserId(request);
+  const isSearchEnabled = await evaluateBoolean(FLAGS.SEARCH, userId);
 }
 ```
 
-**In scripts (without request object):**
+**In scripts:**
 
 ```typescript
 const shouldFetchFromSource = await evaluateBooleanFromScripts(
@@ -88,7 +89,7 @@ const shouldFetchFromSource = await evaluateBooleanFromScripts(
 **For variant flags (A/B testing):**
 
 ```typescript
-const variant = await evaluateVariant(request, "experimental-feature");
+const variant = await evaluateVariant("experimental-feature", userId);
 ```
 
 #### Default Fallback Values

@@ -11,9 +11,9 @@ import {
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import { addShow, searchShows } from "../models/show.server";
+import { getUserId, requireUserId } from "../session.server";
 import { logError, logInfo } from "../logger.server";
 import ShowResults from "../components/show-results";
-import { requireUserId } from "../session.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
@@ -21,8 +21,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   logInfo("TV search loader accessed", {});
 
   const features = {
-    search: await evaluateBoolean(request, FLAGS.SEARCH),
-    addShow: await evaluateBoolean(request, FLAGS.ADD_SHOW),
+    search: await evaluateBoolean(FLAGS.SEARCH, userId),
+    addShow: await evaluateBoolean(FLAGS.ADD_SHOW, userId),
   };
 
   if (!features.search) {
@@ -44,7 +44,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const addShowEnabled = await evaluateBoolean(request, FLAGS.ADD_SHOW);
+  const addShowEnabled = await evaluateBoolean(
+    FLAGS.ADD_SHOW,
+    await getUserId(request)
+  );
   if (!addShowEnabled) {
     return data({ error: "ADDING_SHOW_DISABLED" }, { status: 403 });
   }

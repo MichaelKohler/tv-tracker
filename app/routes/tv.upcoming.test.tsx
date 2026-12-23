@@ -7,9 +7,9 @@ import {
 } from "react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 
+import { FLAGS, evaluateBoolean } from "../flags.server";
 import TVUpcoming, { loader } from "./tv.upcoming";
 import type { User } from "../models/user.server";
-import { evaluateBoolean } from "../flags.server";
 import { getUpcomingEpisodes } from "../models/episode.server";
 
 vi.mock("../flags.server");
@@ -146,6 +146,7 @@ describe("TVUpcoming", () => {
         year: "numeric",
       });
 
+      expect(evaluateBoolean).toHaveBeenCalledWith(FLAGS.UPCOMING_ROUTE, "123");
       expect(result.features.upcomingRoute).toBe(true);
       expect(Object.keys(result.episodes).length).toBe(1);
       expect(result.episodes[month][0].name).toBe("Test Episode 1");

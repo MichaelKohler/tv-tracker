@@ -5,6 +5,7 @@ import { generateRegistrationOptions } from "@simplewebauthn/server";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import {
+  getUserId,
   requireUser,
   sessionStorage,
   setPasskeyChallenge,
@@ -16,8 +17,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   logInfo("Passkey registration options requested", {});
 
   const passkeyRegistrationEnabled = await evaluateBoolean(
-    request,
-    FLAGS.PASSKEY_REGISTRATION
+    FLAGS.PASSKEY_REGISTRATION,
+    await getUserId(request)
   );
 
   if (!passkeyRegistrationEnabled) {
