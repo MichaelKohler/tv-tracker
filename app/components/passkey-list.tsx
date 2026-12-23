@@ -1,8 +1,8 @@
 import { Form, useActionData, useNavigation, useSubmit } from "react-router";
-import { startAuthentication } from "@simplewebauthn/browser";
 import { useState } from "react";
 
 import type { action } from "../routes/account";
+import { usePasskeyAuthentication } from "../hooks/use-passkey-authentication";
 
 interface Passkey {
   id: string;
@@ -24,10 +24,10 @@ export function PasskeyList({ passkeys, hasPassword }: PasskeyListProps) {
   const [deletingPasskeyId, setDeletingPasskeyId] = useState<string | null>(
     null
   );
-  const [isVerifyingPasskey, setIsVerifyingPasskey] = useState(false);
-  const [passkeyError, setPasskeyError] = useState<string | null>(
-    actionData?.errors?.passkey ?? null
-  );
+  const { authenticate, isAuthenticating, passkeyError, setPasskeyError } =
+    usePasskeyAuthentication({
+      initialError: actionData?.errors?.passkey ?? null,
+    });
   const [editingPasskeyId, setEditingPasskeyId] = useState<string | null>(null);
   const [editingPasskeyName, setEditingPasskeyName] = useState("");
   const [previousActionData, setPreviousActionData] = useState(actionData);
@@ -48,30 +48,14 @@ export function PasskeyList({ passkeys, hasPassword }: PasskeyListProps) {
       return;
     }
 
-    setIsVerifyingPasskey(true);
-    setPasskeyError(null);
-
-    try {
-      const optionsResponse = await fetch("/passkey/reauth-options");
-      if (!optionsResponse.ok) {
-        throw new Error("Failed to get authentication options");
-      }
-
-      const options = await optionsResponse.json();
-      const credential = await startAuthentication({ optionsJSON: options });
-
+    await authenticate(async (credential) => {
       const formData = new FormData();
       formData.append("intent", "delete-passkey");
       formData.append("passkeyId", passkey.id);
       formData.append("passkeyCredential", JSON.stringify(credential));
 
-      void submit(formData, { method: "post" });
-    } catch (error) {
-      console.error("Passkey authentication failed:", error);
-      setPasskeyError("Passkey verification failed. Please try again.");
-    } finally {
-      setIsVerifyingPasskey(false);
-    }
+      await submit(formData, { method: "post" });
+    });
   }
 
   const errorAlert = passkeyError && (
@@ -151,7 +135,7 @@ export function PasskeyList({ passkeys, hasPassword }: PasskeyListProps) {
                     </button>
                     <button
                       type="button"
-                      disabled={isVerifyingPasskey || isDeleting}
+                      disabled={isAuthenticating || isDeleting}
                       onClick={() => {
                         if (hasPassword) {
                           setPasskeyError(null);

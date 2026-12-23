@@ -43,8 +43,8 @@ vi.mock("react-router", async () => ({
   useSubmit: vi
     .fn<() => SubmitFunction>()
     .mockReturnValue(vi.fn<() => void>() as unknown as SubmitFunction),
-  Form: ({ children }: { children: React.ReactNode }) => (
-    <form>{children}</form>
+  Form: ({ children, onSubmit }: React.ComponentProps<"form">) => (
+    <form onSubmit={onSubmit}>{children}</form>
   ),
   Link: ({ children }: { children: React.ReactNode }) => (
     <span>{children}</span>
@@ -78,6 +78,25 @@ vi.mock("../models/passkey.server", async () => ({
   getPasskeysByUserId: vi.fn<() => Promise<Passkey[]>>(),
   updatePasskeyName: vi.fn<() => Promise<Passkey>>(),
 }));
+
+const stubCanceledPasskeyPrompt = () => {
+  vi.stubGlobal("PublicKeyCredential", vi.fn<() => void>());
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValue(
+        Response.json({ challenge: "dGVzdA", rpId: "localhost" })
+      )
+  );
+  Object.defineProperty(navigator, "credentials", {
+    configurable: true,
+    value: {
+      get: () =>
+        Promise.reject(new DOMException("cancelled", "NotAllowedError")),
+    },
+  });
+};
 
 describe("Account Route", () => {
   beforeEach(() => {
@@ -136,6 +155,49 @@ describe("Account Route", () => {
       updatedAt: new Date(),
     });
   });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "credentials");
+  });
+
+  it.each([
+    { button: "Set password", hasPassword: false },
+    { button: "Remove Password", hasPassword: true },
+    { button: "Delete", hasPassword: false },
+  ])(
+    "shows an error when the passkey prompt for $button is canceled",
+    async ({ button, hasPassword }) => {
+      stubCanceledPasskeyPrompt();
+      vi.stubGlobal("confirm", () => true);
+      vi.mocked(useLoaderData).mockReturnValue({
+        webhookUrl: "http://webhook.example",
+        passkeys: [
+          {
+            id: "passkey-1",
+            name: "My Passkey",
+            createdAt: new Date(),
+            lastUsedAt: new Date(),
+          },
+        ],
+        features: {
+          passwordChange: true,
+          passkeyRegistration: true,
+          deleteAccount: false,
+          plex: false,
+        },
+        hasPassword,
+      });
+
+      render(<Account />);
+      await userEvent.click(screen.getByRole("button", { name: button }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Authentication canceled or timed out"
+      );
+      expect(screen.getByRole("button", { name: button })).toBeEnabled();
+    }
+  );
 
   it("renders page with password change form if feature is enabled", () => {
     render(<Account />);

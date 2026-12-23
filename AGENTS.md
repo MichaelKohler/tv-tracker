@@ -169,6 +169,7 @@ Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E datab
 - `app/root.tsx`: Root layout, security headers, global styles
 - `app/routes/`: File-based routing (React Router v7)
 - `app/components/`: Reusable UI components (all with tests)
+- `app/hooks/`: Reusable hooks
 - `app/styles/tailwind.css`: Custom Tailwind theme with CSS variables
 - `app/constants.ts`: TVMaze API endpoints
 

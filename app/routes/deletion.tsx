@@ -7,8 +7,6 @@ import {
   useNavigation,
   useSubmit,
 } from "react-router";
-import { startAuthentication } from "@simplewebauthn/browser";
-import { useState } from "react";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import {
@@ -31,6 +29,7 @@ import {
 import { logError, logInfo } from "../logger.server";
 import { checkPasswordAttemptLimit } from "../rate-limiter.server";
 import { parsePasskeyCredential } from "../utils";
+import { usePasskeyAuthentication } from "../hooks/use-passkey-authentication";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   logInfo("Account deletion page accessed", {});
@@ -227,8 +226,8 @@ export default function DeletionPage() {
   const navigation = useNavigation();
   const submit = useSubmit();
 
-  const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [passkeyError, setPasskeyError] = useState<string | null>(null);
+  const { authenticate, isAuthenticating, passkeyError } =
+    usePasskeyAuthentication();
 
   if (!deleteAccountEnabled) {
     return (
@@ -242,24 +241,11 @@ export default function DeletionPage() {
   }
 
   async function handlePasskeyDelete() {
-    setIsAuthenticating(true);
-    setPasskeyError(null);
-
-    try {
-      const optionsResponse = await fetch("/passkey/reauth-options");
-      if (!optionsResponse.ok) {
-        throw new Error("Failed to get authentication options");
-      }
-      const options = await optionsResponse.json();
-      const credential = await startAuthentication({ optionsJSON: options });
-
+    await authenticate(async (credential) => {
       const formData = new FormData();
       formData.append("passkeyCredential", JSON.stringify(credential));
-      void submit(formData, { method: "post" });
-    } catch {
-      setIsAuthenticating(false);
-      setPasskeyError("Passkey authentication failed. Please try again.");
-    }
+      await submit(formData, { method: "post" });
+    });
   }
 
   const isSubmitting = !!navigation.formData;
@@ -339,7 +325,11 @@ export default function DeletionPage() {
               ? "Authenticating..."
               : "Delete my account with passkey"}
           </button>
-          {passkeyError && <p className="pt-1 text-mkerror">{passkeyError}</p>}
+          {passkeyError && (
+            <p role="alert" className="pt-1 text-mkerror">
+              {passkeyError}
+            </p>
+          )}
         </div>
       )}
     </main>

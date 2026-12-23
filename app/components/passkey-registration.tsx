@@ -1,9 +1,15 @@
-import { type FormEvent, useRef, useState } from "react";
 import {
-  startAuthentication,
+  type AuthenticationResponseJSON,
   startRegistration,
 } from "@simplewebauthn/browser";
+import { type FormEvent, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
+
+import { usePasskeyAuthentication } from "../hooks/use-passkey-authentication";
+
+type IdentityProof =
+  | { password: string }
+  | { passkeyCredential: AuthenticationResponseJSON };
 
 interface PasskeyRegistrationProps {
   isEnabled: boolean;
@@ -21,7 +27,9 @@ export function PasskeyRegistration({
   const [passkeyName, setPasskeyName] = useState("");
   const [password, setPassword] = useState("");
   const [isRegistering, setIsRegistering] = useState(false);
-  const [passkeyError, setPasskeyError] = useState<string | null>(null);
+  const { authenticate, isAuthenticating, passkeyError, setPasskeyError } =
+    usePasskeyAuthentication();
+  const isProcessing = isAuthenticating || isRegistering;
   const [passkeySuccess, setPasskeySuccess] = useState(false);
   const passkeyNameRef = useRef<HTMLInputElement>(null);
 
@@ -34,23 +42,21 @@ export function PasskeyRegistration({
       return;
     }
 
-    setIsRegistering(true);
     setPasskeyError(null);
 
+    if (hasPassword) {
+      await registerPasskey({ password });
+    } else {
+      await authenticate((passkeyCredential) =>
+        registerPasskey({ passkeyCredential })
+      );
+    }
+  }
+
+  async function registerPasskey(identityProof: IdentityProof) {
+    setIsRegistering(true);
+
     try {
-      let passkeyCredential = undefined;
-
-      if (!hasPassword) {
-        const reauthResponse = await fetch("/passkey/reauth-options");
-        if (!reauthResponse.ok) {
-          throw new Error("Failed to get authentication options");
-        }
-        const reauthOptions = await reauthResponse.json();
-        passkeyCredential = await startAuthentication({
-          optionsJSON: reauthOptions,
-        });
-      }
-
       const optionsResponse = await fetch("/passkey/register-options");
 
       if (!optionsResponse.ok) {
@@ -67,7 +73,7 @@ export function PasskeyRegistration({
         body: JSON.stringify({
           credential,
           name: passkeyName.trim(),
-          ...(hasPassword ? { password } : { passkeyCredential }),
+          ...identityProof,
         }),
       });
 
@@ -146,7 +152,7 @@ export function PasskeyRegistration({
                 value={passkeyName}
                 onChange={(e) => setPasskeyName(e.target.value)}
                 placeholder="e.g., My iPhone, YubiKey 5"
-                disabled={isRegistering}
+                disabled={isProcessing}
                 aria-invalid={passkeyError ? true : undefined}
                 aria-describedby="passkey-name-error"
                 className="w-full rounded border border-mk-text px-2 py-1 text-lg"
@@ -169,7 +175,7 @@ export function PasskeyRegistration({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
-                  disabled={isRegistering}
+                  disabled={isProcessing}
                   className="w-full rounded border border-mk-text px-2 py-1 text-lg"
                 />
               </div>
@@ -192,10 +198,10 @@ export function PasskeyRegistration({
           <div className="mt-4 flex gap-2">
             <button
               type="submit"
-              disabled={isRegistering || (!hasPassword && !hasPasskeys)}
+              disabled={isProcessing || (!hasPassword && !hasPasskeys)}
               className="flex-1 rounded bg-mk px-4 py-2 text-white hover:bg-mk-tertiary focus:bg-mk-tertiary disabled:opacity-50"
             >
-              {isRegistering
+              {isProcessing
                 ? hasPassword
                   ? "Registering..."
                   : "Authenticating & Registering..."
@@ -209,7 +215,7 @@ export function PasskeyRegistration({
                 setPassword("");
                 setPasskeyError(null);
               }}
-              disabled={isRegistering}
+              disabled={isProcessing}
               className="rounded border border-mk-text px-4 py-2 hover:bg-gray-100 disabled:opacity-50"
             >
               Cancel
