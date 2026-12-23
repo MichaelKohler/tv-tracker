@@ -1,4 +1,4 @@
-import type { Show } from "@prisma/client";
+import type { Show } from "../generated/prisma/client";
 
 import type { TVMazeSearchResult, TVMazeShowResponse } from "../types/tvmaze";
 import { TV_GET_API_PREFIX, TV_SEARCH_API_PREFIX } from "../constants";

@@ -1,4 +1,4 @@
-import type { Episode, Show, ShowOnUser } from "@prisma/client";
+import type { Episode, Show, ShowOnUser } from "../generated/prisma/client";
 import type { TVMazeSearchResult, TVMazeShowResponse } from "../types/tvmaze";
 import {
   addShow,
@@ -22,7 +22,7 @@ import {
   fetchSearchResults,
   fetchShowWithEmbededEpisodes,
 } from "./maze.server";
-import { Prisma } from "../prisma-client.server";
+import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db.server";
 
 vi.mock("../db.server");

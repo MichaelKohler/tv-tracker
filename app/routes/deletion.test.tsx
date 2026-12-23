@@ -7,7 +7,7 @@ import {
   useLoaderData,
 } from "react-router";
 import { render, screen } from "@testing-library/react";
-import type { Passkey } from "@prisma/client";
+import type { Passkey } from "../generated/prisma/browser";
 
 import * as passkeyModel from "../models/passkey.server";
 import * as user from "../models/user.server";

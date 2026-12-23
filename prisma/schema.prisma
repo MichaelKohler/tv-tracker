@@ -4,9 +4,9 @@ datasource db {
 }
 
 generator client {
-  provider         = "prisma-client-js"
-  previewFeatures  = []
+  provider         = "prisma-client"
   output           = "../app/generated/prisma"
+  moduleFormat     = "esm"
 }
 
 model User {

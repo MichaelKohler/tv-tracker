@@ -1,4 +1,4 @@
-import { Prisma } from "../prisma-client.server";
+import { Prisma } from "../generated/prisma/client";
 
 const UNIQUE_CONSTRAINT_VIOLATION = "P2002";
 

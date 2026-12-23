@@ -12,8 +12,9 @@ import {
   useSearchParams,
 } from "react-router";
 import { render, screen } from "@testing-library/react";
-import type { Passkey } from "@prisma/client";
 import userEvent from "@testing-library/user-event";
+
+import type { Passkey } from "../generated/prisma/browser";
 
 import Account, { action, loader } from "./account";
 import {

@@ -1,7 +1,8 @@
 import type { ActionFunctionArgs } from "react-router";
-import type { Passkey } from "@prisma/client";
 import type { VerifiedAuthenticationResponse } from "@simplewebauthn/server";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
+
+import type { Passkey } from "../generated/prisma/browser";
 
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import {

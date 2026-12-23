@@ -1,4 +1,3 @@
-import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { faker } from "@faker-js/faker";
 
@@ -9,6 +8,8 @@ import {
   expect,
   test,
 } from "@playwright/test";
+
+import { PrismaClient } from "../app/generated/prisma/client";
 
 const PASSWORD = "somePasswordIsVeryStrong123";
 

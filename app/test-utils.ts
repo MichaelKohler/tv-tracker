@@ -1,10 +1,11 @@
-import type { Episode, Show } from "@prisma/client";
 import type {
   Location,
   UNSAFE_DataWithResponseInit,
   useNavigation,
 } from "react-router";
 import { expect, vi } from "vite-plus/test";
+
+import type { Episode, Show } from "./generated/prisma/browser";
 
 import type { SearchResultShow } from "./types/show";
 

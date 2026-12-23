@@ -1,5 +1,6 @@
-import type { Episode, Show } from "@prisma/client";
 import { Link } from "react-router";
+
+import type { Episode, Show } from "../generated/prisma/browser";
 
 import { EPISODE_FALLBACK_IMG_PATH } from "../constants";
 import { padNumber } from "../utils";

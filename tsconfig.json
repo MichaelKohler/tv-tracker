@@ -19,9 +19,6 @@
     "strict": true,
     "allowJs": true,
     "forceConsistentCasingInFileNames": true,
-    "paths": {
-      "@prisma/client": ["./app/prisma-client.server.ts"]
-    },
     "skipLibCheck": true,
     "noEmit": true
   }

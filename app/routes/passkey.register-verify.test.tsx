@@ -1,7 +1,8 @@
 import type { ActionFunctionArgs } from "react-router";
-import type { Passkey } from "@prisma/client";
 import type { VerifiedRegistrationResponse } from "@simplewebauthn/server";
 import { verifyRegistrationResponse } from "@simplewebauthn/server";
+
+import type { Passkey } from "../generated/prisma/browser";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import {

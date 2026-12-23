@@ -7,7 +7,7 @@ import {
   revokeUserSessions,
 } from "./session.server";
 import { PASSKEY_CHALLENGE_TTL_MS } from "../constants";
-import type { Prisma } from "../generated/prisma";
+import type { Prisma } from "../generated/prisma/client";
 import { logError } from "../logger.server";
 import { prisma } from "../db.server";
 

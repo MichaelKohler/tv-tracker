@@ -1,11 +1,12 @@
-import "@testing-library/jest-dom";
-import type { Episode, Show } from "@prisma/client";
 import {
   RouterContextProvider,
   RouterProvider,
   createMemoryRouter,
 } from "react-router";
 import { render, screen, waitFor } from "@testing-library/react";
+
+import "@testing-library/jest-dom";
+import type { Episode, Show } from "../generated/prisma/browser";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import TVUpcoming, { loader } from "./tv.upcoming";

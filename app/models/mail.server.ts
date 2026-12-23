@@ -1,6 +1,7 @@
-import type { Passkey, PasswordReset, User } from "@prisma/client";
 import { createTransport } from "nodemailer";
 import striptags from "striptags";
+
+import type { Passkey, PasswordReset, User } from "../generated/prisma/client";
 
 import { hashEmail, logError, logInfo } from "../logger.server";
 
