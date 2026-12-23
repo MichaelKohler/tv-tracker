@@ -104,8 +104,8 @@ describe("Passkey Register Verify Route", () => {
     } as ActionFunctionArgs);
 
     expect(evaluateBoolean).toHaveBeenCalledWith(
-      request,
-      FLAGS.PASSKEY_REGISTRATION
+      FLAGS.PASSKEY_REGISTRATION,
+      undefined
     );
     expect(response.init?.status).toBe(403);
     expect(response.data).toEqual({

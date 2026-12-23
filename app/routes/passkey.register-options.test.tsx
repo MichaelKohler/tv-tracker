@@ -67,8 +67,8 @@ describe("Passkey Register Options Route", () => {
     } as LoaderFunctionArgs);
 
     expect(evaluateBoolean).toHaveBeenCalledWith(
-      mockRequest,
-      FLAGS.PASSKEY_REGISTRATION
+      FLAGS.PASSKEY_REGISTRATION,
+      undefined
     );
     expect(response.init?.status).toBe(403);
     expect(response.data).toEqual({

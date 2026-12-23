@@ -3,7 +3,6 @@ import { afterEach, beforeEach, vi } from "vite-plus/test";
 // Create hoisted mocks
 const mockVariantFn = vi.hoisted(() => vi.fn<() => unknown>());
 const mockBooleanFn = vi.hoisted(() => vi.fn<() => unknown>());
-const mockGetUserId = vi.hoisted(() => vi.fn<() => unknown>());
 
 // Mock the Flipt module
 vi.mock("@flipt-io/flipt", async () => ({
@@ -25,15 +24,6 @@ vi.mock("@flipt-io/flipt", async () => ({
   ),
 }));
 
-vi.mock("../db.server");
-
-// We don't want to mock partially here, as otherwise
-// we need to make sure that none of the other functions
-// of this module are calling out to the database.
-vi.mock("./session.server", async () => ({
-  getUserId: mockGetUserId,
-}));
-
 // Import after mocking the flipt client
 // oxlint-disable-next-line import/first
 import {
@@ -47,17 +37,12 @@ import {
 // Store original environment variables
 const originalEnv = process.env;
 
-// Create a mock request object
-const mockRequest = new Request("http://localhost:3000/test");
-
 describe("Flags", () => {
   beforeEach(() => {
     // Only clearing as otherwise we'd have to re-mock the entire module
     vi.clearAllMocks();
     // Reset environment variables
     process.env = { ...originalEnv };
-    // Set up default mock return value for getUserId
-    mockGetUserId.mockResolvedValue("test-user-id");
   });
 
   afterEach(() => {
@@ -74,11 +59,10 @@ describe("Flags", () => {
     it("returns true when FLIPT_ENVIRONMENT is empty", async () => {
       process.env.FLIPT_ENVIRONMENT = "";
 
-      const result = await evaluateVariant(mockRequest, "test-flag");
+      const result = await evaluateVariant("test-flag", "test-user-id");
 
       expect(result).equal(true);
       expect(mockVariantFn).not.toHaveBeenCalled();
-      expect(mockGetUserId).not.toHaveBeenCalled();
     });
 
     it("calls flipt client when FLIPT_ENVIRONMENT is set", async () => {
@@ -86,10 +70,9 @@ describe("Flags", () => {
       const mockResponse = { variant: "test-variant" };
       mockVariantFn.mockResolvedValue(mockResponse);
 
-      const result = await evaluateVariant(mockRequest, "test-flag");
+      const result = await evaluateVariant("test-flag", "test-user-id");
 
       expect(result).equal(mockResponse);
-      expect(mockGetUserId).toHaveBeenCalledWith(mockRequest);
       expect(mockVariantFn).toHaveBeenCalledWith({
         namespaceKey: "default",
         flagKey: "test-flag",
@@ -102,7 +85,7 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "test";
       mockVariantFn.mockResolvedValue({ variant: "test-variant" });
 
-      await evaluateVariant(mockRequest, "another-flag");
+      await evaluateVariant("another-flag", "test-user-id");
 
       expect(mockVariantFn).toHaveBeenCalledWith({
         namespaceKey: "default",
@@ -112,12 +95,11 @@ describe("Flags", () => {
       });
     });
 
-    it("handles null user ID", async () => {
+    it("asks flipt anonymously without a user ID", async () => {
       process.env.FLIPT_ENVIRONMENT = "production";
-      mockGetUserId.mockResolvedValue(null);
       mockVariantFn.mockResolvedValue({ variant: "test-variant" });
 
-      await evaluateVariant(mockRequest, "test-flag");
+      await evaluateVariant("test-flag", undefined);
 
       expect(mockVariantFn).toHaveBeenCalledWith({
         namespaceKey: "default",
@@ -134,34 +116,35 @@ describe("Flags", () => {
 
       // Maintenance mode should be disabled (app available)
       const maintenanceResult = await evaluateBoolean(
-        mockRequest,
-        "maintenance-mode-disabled"
+        "maintenance-mode-disabled",
+        "test-user-id"
       );
       expect(maintenanceResult).equal(true);
 
       // Signup should be enabled
       const signupResult = await evaluateBoolean(
-        mockRequest,
-        "signup-disabled"
+        "signup-disabled",
+        "test-user-id"
       );
       expect(signupResult).equal(false);
 
       // Other flags should default to true
-      const otherResult = await evaluateBoolean(mockRequest, "some-other-flag");
+      const otherResult = await evaluateBoolean(
+        "some-other-flag",
+        "test-user-id"
+      );
       expect(otherResult).equal(true);
 
       expect(mockBooleanFn).not.toHaveBeenCalled();
-      expect(mockGetUserId).not.toHaveBeenCalled();
     });
 
     it("returns enabled value when flipt client returns response", async () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockResolvedValue({ enabled: true });
 
-      const result = await evaluateBoolean(mockRequest, "test-flag");
+      const result = await evaluateBoolean("test-flag", "test-user-id");
 
       expect(result).equal(true);
-      expect(mockGetUserId).toHaveBeenCalledWith(mockRequest);
       expect(mockBooleanFn).toHaveBeenCalledWith({
         namespaceKey: "default",
         flagKey: "test-flag",
@@ -170,37 +153,20 @@ describe("Flags", () => {
       });
     });
 
-    it("still asks flipt anonymously when reading the user fails", async () => {
-      process.env.FLIPT_ENVIRONMENT = "production";
-      mockGetUserId.mockRejectedValue(new Error("db down"));
-      mockBooleanFn.mockResolvedValue({ enabled: true });
-
-      const result = await evaluateBoolean(mockRequest, "test-flag");
-
-      expect(result).equal(true);
-      expect(mockBooleanFn).toHaveBeenCalledWith({
-        namespaceKey: "default",
-        flagKey: "test-flag",
-        entityId: "",
-        context: {},
-      });
-    });
-
     it("returns false when flag is disabled", async () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockResolvedValue({ enabled: false });
 
-      const result = await evaluateBoolean(mockRequest, "disabled-flag");
+      const result = await evaluateBoolean("disabled-flag", "test-user-id");
 
       expect(result).equal(false);
     });
 
-    it("handles null user ID", async () => {
+    it("asks flipt anonymously without a user ID", async () => {
       process.env.FLIPT_ENVIRONMENT = "production";
-      mockGetUserId.mockResolvedValue(null);
       mockBooleanFn.mockResolvedValue({ enabled: true });
 
-      await evaluateBoolean(mockRequest, "test-flag");
+      await evaluateBoolean("test-flag", undefined);
 
       expect(mockBooleanFn).toHaveBeenCalledWith({
         namespaceKey: "default",
@@ -214,7 +180,7 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockResolvedValue(null);
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.SEARCH);
+      const result = await evaluateBoolean(FLAGS.SEARCH, "test-user-id");
 
       expect(result).equal(DEFAULT_FLAG_VALUES[FLAGS.SEARCH]);
     });
@@ -223,7 +189,7 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockResolvedValue(undefined);
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.ARCHIVE);
+      const result = await evaluateBoolean(FLAGS.ARCHIVE, "test-user-id");
 
       expect(result).equal(DEFAULT_FLAG_VALUES[FLAGS.ARCHIVE]);
     });
@@ -232,7 +198,10 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockRejectedValue(new Error("Network error"));
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.UPCOMING_ROUTE);
+      const result = await evaluateBoolean(
+        FLAGS.UPCOMING_ROUTE,
+        "test-user-id"
+      );
 
       expect(result).equal(DEFAULT_FLAG_VALUES[FLAGS.UPCOMING_ROUTE]);
     });
@@ -241,7 +210,7 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "test-env";
       mockBooleanFn.mockResolvedValue({ enabled: true });
 
-      const result = await evaluateBoolean(mockRequest, "env-flag");
+      const result = await evaluateBoolean("env-flag", "test-user-id");
 
       expect(result).equal(true);
       expect(mockBooleanFn).toHaveBeenCalledOnce();
@@ -251,7 +220,10 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockRejectedValue(new Error("Network error"));
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.SIGNUP_DISABLED);
+      const result = await evaluateBoolean(
+        FLAGS.SIGNUP_DISABLED,
+        "test-user-id"
+      );
 
       expect(result).equal(true);
     });
@@ -260,7 +232,10 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockResolvedValue(null);
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.SIGNUP_DISABLED);
+      const result = await evaluateBoolean(
+        FLAGS.SIGNUP_DISABLED,
+        "test-user-id"
+      );
 
       expect(result).equal(true);
     });
@@ -268,7 +243,10 @@ describe("Flags", () => {
     it("returns false for SIGNUP_DISABLED flag when FLIPT_ENVIRONMENT is empty", async () => {
       process.env.FLIPT_ENVIRONMENT = "";
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.SIGNUP_DISABLED);
+      const result = await evaluateBoolean(
+        FLAGS.SIGNUP_DISABLED,
+        "test-user-id"
+      );
 
       expect(result).equal(false);
       expect(mockBooleanFn).not.toHaveBeenCalled();
@@ -278,7 +256,10 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockRejectedValue(new Error("Network error"));
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.MAINTENANCE_MODE);
+      const result = await evaluateBoolean(
+        FLAGS.MAINTENANCE_MODE,
+        "test-user-id"
+      );
 
       expect(result).equal(true);
     });
@@ -287,7 +268,7 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockRejectedValue(new Error("Network error"));
 
-      const result = await evaluateBoolean(mockRequest, FLAGS.PLEX);
+      const result = await evaluateBoolean(FLAGS.PLEX, "test-user-id");
 
       expect(result).equal(false);
     });
@@ -296,29 +277,18 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockBooleanFn.mockRejectedValue(new Error("Network error"));
 
-      const result = await evaluateBoolean(mockRequest, "unknown-flag");
+      const result = await evaluateBoolean("unknown-flag", "test-user-id");
 
       expect(result).equal(false);
     });
   });
 
   describe("evaluateVariant error handling", () => {
-    it("still asks flipt anonymously when reading the user fails", async () => {
-      process.env.FLIPT_ENVIRONMENT = "production";
-      const variant = { variantKey: "a" };
-      mockGetUserId.mockRejectedValue(new Error("db down"));
-      mockVariantFn.mockResolvedValue(variant);
-
-      const result = await evaluateVariant(mockRequest, "test-flag");
-
-      expect(result).toBe(variant);
-    });
-
     it("returns null when flipt client throws error", async () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockVariantFn.mockRejectedValue(new Error("Service unavailable"));
 
-      const result = await evaluateVariant(mockRequest, "test-flag");
+      const result = await evaluateVariant("test-flag", "test-user-id");
 
       expect(result).toBeNull();
     });
@@ -327,7 +297,7 @@ describe("Flags", () => {
       process.env.FLIPT_ENVIRONMENT = "production";
       mockVariantFn.mockRejectedValue(new Error("Connection timeout"));
 
-      const result = await evaluateVariant(mockRequest, "test-flag");
+      const result = await evaluateVariant("test-flag", "test-user-id");
 
       expect(result).toBeNull();
     });

@@ -2,13 +2,16 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
+import { getUserId, requireUserId } from "../session.server";
 import UpcomingEpisodesList from "../components/upcoming-episodes-list";
 import { getUpcomingEpisodes } from "../models/episode.server";
 import { logInfo } from "../logger.server";
-import { requireUserId } from "../session.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const upcomingRoute = await evaluateBoolean(request, FLAGS.UPCOMING_ROUTE);
+  const upcomingRoute = await evaluateBoolean(
+    FLAGS.UPCOMING_ROUTE,
+    await getUserId(request)
+  );
 
   if (!upcomingRoute) {
     return {

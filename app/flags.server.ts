@@ -1,7 +1,5 @@
 import type { AuthenticationStrategy, FliptClient } from "@flipt-io/flipt";
 
-import { getUserId } from "./session.server";
-
 class BasicAuthenticationStrategy implements AuthenticationStrategy {
   private clientToken: string;
 
@@ -66,29 +64,21 @@ export const DEFAULT_FLAG_VALUES: Record<string, boolean> = {
   [FLAGS.ARCHIVE]: false,
 };
 
-async function getFlagEntityId(request: Request) {
-  try {
-    return (await getUserId(request)) || "";
-  } catch (error) {
-    console.error("Failed to read the user for flag evaluation:", error);
-    return "";
-  }
-}
-
-export async function evaluateVariant(request: Request, flag: string) {
+export async function evaluateVariant(
+  flag: string,
+  userId: string | undefined
+) {
   if (process.env.FLIPT_ENVIRONMENT === "") {
     return true;
   }
 
   try {
-    const entityId = await getFlagEntityId(request);
-
     const variantEvaluationResponse = await (
       await getFliptClient()
     ).evaluation.variant({
       namespaceKey: "default",
       flagKey: flag,
-      entityId,
+      entityId: userId ?? "",
       context: {},
     });
 
@@ -99,7 +89,10 @@ export async function evaluateVariant(request: Request, flag: string) {
   }
 }
 
-export async function evaluateBoolean(request: Request, flag: string) {
+export async function evaluateBoolean(
+  flag: string,
+  userId: string | undefined
+) {
   if (process.env.FLIPT_ENVIRONMENT === "") {
     if (flag === FLAGS.SIGNUP_DISABLED) {
       return false;
@@ -109,14 +102,12 @@ export async function evaluateBoolean(request: Request, flag: string) {
   }
 
   try {
-    const entityId = await getFlagEntityId(request);
-
     const booleanEvaluationResponse = await (
       await getFliptClient()
     ).evaluation.boolean({
       namespaceKey: "default",
       flagKey: flag,
-      entityId,
+      entityId: userId ?? "",
       context: {},
     });
 

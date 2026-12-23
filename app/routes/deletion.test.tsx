@@ -195,8 +195,8 @@ describe("Account Deletion Route", () => {
       });
 
       expect(evaluateBoolean).toHaveBeenCalledWith(
-        expect.any(Request),
-        FLAGS.DELETE_ACCOUNT
+        FLAGS.DELETE_ACCOUNT,
+        undefined
       );
     });
 
@@ -455,8 +455,8 @@ describe("Account Deletion Route", () => {
       });
 
       expect(evaluateBoolean).toHaveBeenCalledWith(
-        expect.any(Request),
-        FLAGS.DELETE_ACCOUNT
+        FLAGS.DELETE_ACCOUNT,
+        undefined
       );
       assertIsDataWithResponseInit(response);
       expect(response.init?.status).toBe(403);

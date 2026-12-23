@@ -34,7 +34,6 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           OLD_MAZE_ID: ${{ github.event.inputs.old_maze_id }}
           UPDATED_MAZE_ID: ${{ github.event.inputs.updated_maze_id }}
-          SESSION_SECRET: "unused"
           FLIPT_URL: ${{ vars.FLIPT_URL }}
           FLIPT_TOKEN: ${{ secrets.FLIPT_TOKEN }}
           FLIPT_ENVIRONMENT: ${{ vars.FLIPT_ENVIRONMENT }}

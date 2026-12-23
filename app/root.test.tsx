@@ -6,11 +6,12 @@ import {
 } from "react-router";
 import { render, screen } from "@testing-library/react";
 
+import { FLAGS, evaluateBoolean } from "./flags.server";
 import {
   getCorrelationId,
   memoizeSessionLookup,
 } from "./request-context.server";
-import { getUser } from "./session.server";
+import { getUser, getUserId } from "./session.server";
 import { useIsLoggedIn } from "./utils";
 
 import { ErrorBoundary, loader, middleware } from "./root";
@@ -20,6 +21,7 @@ vi.mock("./flags.server");
 vi.mock("./session.server", async () => ({
   ...(await vi.importActual("./session.server")),
   getUser: vi.fn<typeof getUser>(),
+  getUserId: vi.fn<typeof getUserId>(),
 }));
 
 const PLEX_TOKEN = "e4fe1d61-ab49-4e08-ace4-bc070821e9b1";
@@ -76,6 +78,19 @@ describe("root loader", () => {
     expect(data).not.toHaveProperty("user");
     expect(JSON.stringify(data)).not.toContain(PLEX_TOKEN);
     expect(JSON.stringify(data)).not.toContain(user.email);
+  });
+
+  it("evaluates the feature flags for the logged in user", async () => {
+    vi.mocked(getUserId).mockResolvedValueOnce(user.id);
+    vi.mocked(getUser).mockResolvedValue(user);
+
+    await callLoader();
+
+    expect(evaluateBoolean).toHaveBeenCalledWith(
+      FLAGS.MAINTENANCE_MODE,
+      user.id
+    );
+    expect(evaluateBoolean).toHaveBeenCalledWith(FLAGS.STATS_ROUTE, user.id);
   });
 
   it("propagates the forced logout for a session without a user", async () => {

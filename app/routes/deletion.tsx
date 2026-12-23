@@ -16,6 +16,7 @@ import {
   clearPasskeyReauthChallenge,
   clearSessionCookie,
   getPasskeyReauthChallenge,
+  getUserId,
   requireUser,
   sessionStorage,
 } from "../session.server";
@@ -35,8 +36,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   logInfo("Account deletion page accessed", {});
 
   const deleteAccountEnabled = await evaluateBoolean(
-    request,
-    FLAGS.DELETE_ACCOUNT
+    FLAGS.DELETE_ACCOUNT,
+    await getUserId(request)
   );
 
   if (!deleteAccountEnabled) {
@@ -58,8 +59,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const deleteAccountEnabled = await evaluateBoolean(
-    request,
-    FLAGS.DELETE_ACCOUNT
+    FLAGS.DELETE_ACCOUNT,
+    await getUserId(request)
   );
 
   if (!deleteAccountEnabled) {
