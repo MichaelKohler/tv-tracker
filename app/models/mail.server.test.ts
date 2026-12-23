@@ -208,17 +208,19 @@ describe("mail.server", () => {
       expect(call.text).toContain("http://localhost:5173");
     });
 
-    it("should log error when email sending fails", async () => {
+    it("should log and rethrow the error when email sending fails", async () => {
       const error = new Error("SMTP connection failed");
       mockSendMail.mockRejectedValue(error);
 
       const createdAt = new Date("2025-01-01T12:00:00Z");
 
-      await sendPasskeyCreatedMail({
-        email: "user@example.com",
-        passkeyName: "My Passkey",
-        createdAt,
-      });
+      await expect(
+        sendPasskeyCreatedMail({
+          email: "user@example.com",
+          passkeyName: "My Passkey",
+          createdAt,
+        })
+      ).rejects.toThrow(error);
 
       expect(loggedEntries(consoleError)).toContainEqual(
         expect.objectContaining({

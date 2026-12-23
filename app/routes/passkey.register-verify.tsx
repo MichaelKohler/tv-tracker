@@ -160,11 +160,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       name: name.trim(),
     });
 
-    await sendPasskeyCreatedMail({
-      email: user.email,
-      passkeyName: passkey.name,
-      createdAt: passkey.createdAt,
-    });
+    try {
+      await sendPasskeyCreatedMail({
+        email: user.email,
+        passkeyName: passkey.name,
+        createdAt: passkey.createdAt,
+      });
+    } catch {
+      logInfo("Passkey registered without notification email", {
+        passkeyId: passkey.id,
+      });
+    }
 
     return data({ verified: true }, { headers });
   } catch (error) {

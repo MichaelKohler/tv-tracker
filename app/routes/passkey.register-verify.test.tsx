@@ -571,6 +571,61 @@ describe("Passkey Register Verify Route", () => {
     expect(response.data).toEqual({ verified: true });
   });
 
+  it("should return success when the notification email fails to send", async () => {
+    vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
+    vi.mocked(verifyRegistrationResponse).mockResolvedValue({
+      verified: true,
+      registrationInfo: {
+        credential: {
+          id: "cred-123",
+          publicKey: new Uint8Array([1, 2, 3]),
+          counter: 0,
+          transports: [],
+        },
+        // oxlint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any,
+    });
+    vi.mocked(createPasskey).mockResolvedValue({
+      id: "passkey-1",
+      userId: "user-123",
+      credentialId: "cred-123",
+      publicKey: Buffer.from([1, 2, 3]),
+      counter: BigInt(0),
+      transports: [],
+      name: "My Passkey",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastUsedAt: new Date(),
+    });
+    vi.mocked(clearPasskeyChallenges).mockResolvedValue({
+      id: "session-123",
+      // oxlint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
+    vi.mocked(sessionStorage.commitSession).mockResolvedValue("session-cookie");
+    vi.mocked(sendPasskeyCreatedMail).mockRejectedValueOnce(
+      new Error("SMTP error")
+    );
+
+    const request = new Request(
+      "http://localhost:3000/passkey/register-verify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          credential: {},
+          name: "My Passkey",
+          password: "correctPassword",
+        }),
+      }
+    );
+
+    const response = await action({ request } as ActionFunctionArgs);
+
+    expect(sendPasskeyCreatedMail).toHaveBeenCalledOnce();
+    expect(response.data).toEqual({ verified: true });
+    expect(response.init?.status).toBeUndefined();
+  });
+
   it("should trim whitespace from passkey name", async () => {
     const mockChallenge = "test-challenge";
     const mockSession = { id: "session-123" };
