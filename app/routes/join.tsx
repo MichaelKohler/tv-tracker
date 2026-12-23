@@ -27,7 +27,7 @@ import {
   safeRedirect,
   validateAndSanitizeEmail,
 } from "../utils";
-import { getUserId, prepareUserSession } from "../session.server";
+import { getSession, getUserId, prepareUserSession } from "../session.server";
 import { hashEmail, logError, logInfo } from "../logger.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -131,7 +131,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const { newSession, response } = await prepareUserSession({
-    request,
+    session: await getSession(request),
     remember: false,
     redirectTo,
   });

@@ -1,22 +1,18 @@
 import type { ActionFunctionArgs } from "react-router";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import { data } from "react-router";
-import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 
+import {
+  PASSKEY_NOT_FOUND_ERROR,
+  verifyPasskeyLogin,
+} from "../models/passkey.server";
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import {
   clearPasskeyChallenge,
   createUserSession,
   getPasskeyChallenge,
-  sessionStorage,
 } from "../session.server";
-import {
-  consumePasskeyChallenge,
-  getPasskeyByCredentialId,
-  updatePasskeyCounter,
-} from "../models/passkey.server";
 import { CREDENTIAL_CHANGED_ERROR } from "../models/session.server";
-import { getRelyingPartyConfig } from "../config.server";
 import { logInfo } from "../logger.server";
 import { readJsonObject } from "../json-body.server";
 import { safeRedirect } from "../utils";
@@ -55,60 +51,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     remember?: boolean;
   };
 
-  if (!credential || !credential.id) {
-    return data({ error: "Invalid credential" }, { status: 400 });
-  }
-
   try {
-    const passkey = await getPasskeyByCredentialId(credential.id);
+    const verification = await verifyPasskeyLogin(credential, challenge);
 
-    if (!passkey) {
-      return data({ error: "Passkey not found" }, { status: 404 });
+    if (!verification.success) {
+      const status = verification.error === PASSKEY_NOT_FOUND_ERROR ? 404 : 400;
+      return data({ error: verification.error }, { status });
     }
-
-    const relyingParty = getRelyingPartyConfig();
-    const verification = await verifyAuthenticationResponse({
-      response: credential,
-      expectedChallenge: challenge,
-      expectedOrigin: relyingParty.origin,
-      expectedRPID: relyingParty.id,
-      credential: {
-        id: passkey.credentialId,
-        publicKey: new Uint8Array(passkey.publicKey),
-        counter: Number(passkey.counter),
-        transports: passkey.transports,
-      },
-    });
-
-    if (!verification.verified) {
-      return data({ error: "Verification failed" }, { status: 400 });
-    }
-
-    if (!(await consumePasskeyChallenge(challenge))) {
-      return data({ error: "Challenge already used" }, { status: 400 });
-    }
-
-    await updatePasskeyCounter(
-      passkey.id,
-      BigInt(verification.authenticationInfo.newCounter)
-    );
-
-    const session = await clearPasskeyChallenge(request);
 
     return await createUserSession({
-      request: new Request(request.url, {
-        headers: {
-          Cookie: await sessionStorage.commitSession(session),
-        },
-      }),
-      userId: passkey.userId,
+      session: await clearPasskeyChallenge(request),
+      userId: verification.userId,
       remember: remember ?? false,
       redirectTo: safeRedirect(redirectTo, "/tv"),
-      credential: { passkeyId: passkey.id },
+      credential: { passkeyId: verification.passkeyId },
     });
   } catch (error) {
     if (error instanceof Error && error.message === CREDENTIAL_CHANGED_ERROR) {
-      return data({ error: "Passkey not found" }, { status: 404 });
+      return data({ error: PASSKEY_NOT_FOUND_ERROR }, { status: 404 });
     }
 
     console.error("Passkey authentication error:", error);
