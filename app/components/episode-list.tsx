@@ -37,11 +37,16 @@ export default function EpisodeList({
   const submissionEpisodeId = navigation?.formData?.get("episodeId");
   const submissionIntent = navigation?.formData?.get("intent");
 
+  const watchedEpisodeIds = new Set(watchedEpisodes);
+  const ignoredEpisodeIds = new Set(ignoredEpisodes);
+
   return (
     <div className="my-3 flex flex-col py-5">
       <ul>
         {episodes.map((episode) => {
           const isSubmitting = submissionEpisodeId === episode.id;
+          const isWatched = watchedEpisodeIds.has(episode.id);
+          const isIgnored = ignoredEpisodeIds.has(episode.id);
 
           return (
             <li
@@ -53,10 +58,7 @@ export default function EpisodeList({
                   src={episode.imageUrl || EPISODE_FALLBACK_IMG_PATH}
                   alt=""
                   className={`${
-                    watchedEpisodes.includes(episode.id) ||
-                    ignoredEpisodes.includes(episode.id)
-                      ? "grayscale"
-                      : ""
+                    isWatched || isIgnored ? "grayscale" : ""
                   } hover:grayscale-0`}
                   loading="lazy"
                 />
@@ -69,40 +71,14 @@ export default function EpisodeList({
                 </p>
 
                 {/* Unwatched episodes - Show both watch and ignore buttons */}
-                {!watchedEpisodes.includes(episode.id) &&
-                  !ignoredEpisodes.includes(episode.id) && (
-                    <div className="mt-4 flex gap-2">
-                      {new Date(episode.airDate) < now && (
-                        <Form method="post" className="inline-block">
-                          <input
-                            type="hidden"
-                            name="intent"
-                            value="MARK_WATCHED"
-                          />
-                          <input type="hidden" name="showId" value={showId} />
-                          <input
-                            type="hidden"
-                            name="episodeId"
-                            value={episode.id}
-                          />
-                          <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="flex items-center gap-2 rounded bg-mk border-2 border-transparent px-4 py-2 text-white hover:bg-mk-tertiary active:bg-mk-tertiary disabled:cursor-not-allowed disabled:opacity-70"
-                          >
-                            {isSubmitting &&
-                            submissionIntent === "MARK_WATCHED" ? (
-                              <InlineSpinner />
-                            ) : null}
-                            Mark as watched
-                          </button>
-                        </Form>
-                      )}
+                {!isWatched && !isIgnored && (
+                  <div className="mt-4 flex gap-2">
+                    {new Date(episode.airDate) < now && (
                       <Form method="post" className="inline-block">
                         <input
                           type="hidden"
                           name="intent"
-                          value="MARK_IGNORED"
+                          value="MARK_WATCHED"
                         />
                         <input type="hidden" name="showId" value={showId} />
                         <input
@@ -113,19 +89,39 @@ export default function EpisodeList({
                         <button
                           type="submit"
                           disabled={isSubmitting}
-                          className="flex items-center gap-2 rounded bg-white border-2 border-black text-black hover:bg-gray-100 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-70"
+                          className="flex items-center gap-2 rounded bg-mk border-2 border-transparent px-4 py-2 text-white hover:bg-mk-tertiary active:bg-mk-tertiary disabled:cursor-not-allowed disabled:opacity-70"
                         >
                           {isSubmitting &&
-                          submissionIntent === "MARK_IGNORED" ? (
+                          submissionIntent === "MARK_WATCHED" ? (
                             <InlineSpinner />
                           ) : null}
-                          Ignore
+                          Mark as watched
                         </button>
                       </Form>
-                    </div>
-                  )}
+                    )}
+                    <Form method="post" className="inline-block">
+                      <input type="hidden" name="intent" value="MARK_IGNORED" />
+                      <input type="hidden" name="showId" value={showId} />
+                      <input
+                        type="hidden"
+                        name="episodeId"
+                        value={episode.id}
+                      />
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="flex items-center gap-2 rounded bg-white border-2 border-black text-black hover:bg-gray-100 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-70"
+                      >
+                        {isSubmitting && submissionIntent === "MARK_IGNORED" ? (
+                          <InlineSpinner />
+                        ) : null}
+                        Ignore
+                      </button>
+                    </Form>
+                  </div>
+                )}
                 {/* Watched episodes - Show only unwatch button */}
-                {watchedEpisodes.includes(episode.id) && (
+                {isWatched && (
                   <Form method="post">
                     <input type="hidden" name="intent" value="MARK_UNWATCHED" />
                     <input type="hidden" name="showId" value={showId} />
@@ -141,7 +137,7 @@ export default function EpisodeList({
                   </Form>
                 )}
                 {/* Ignored episodes - Show only unignore button */}
-                {ignoredEpisodes.includes(episode.id) && (
+                {isIgnored && (
                   <Form method="post">
                     <input type="hidden" name="intent" value="MARK_UNIGNORED" />
                     <input type="hidden" name="showId" value={showId} />
