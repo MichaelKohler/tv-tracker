@@ -1,3 +1,4 @@
+import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import { useMatches } from "react-router";
 import { useMemo } from "react";
 
@@ -120,4 +121,23 @@ export function sanitizeInput(input: unknown): string {
 export function validateAndSanitizeEmail(email: unknown): string | null {
   const sanitized = sanitizeInput(email);
   return validateEmail(sanitized) ? sanitized.toLowerCase() : null;
+}
+
+export type PasskeyCredentialInput =
+  | { status: "missing" }
+  | { status: "invalid" }
+  | { status: "valid"; credential: AuthenticationResponseJSON };
+
+export function parsePasskeyCredential(
+  value: FormDataEntryValue | null
+): PasskeyCredentialInput {
+  if (typeof value !== "string" || !value) {
+    return { status: "missing" };
+  }
+
+  try {
+    return { status: "valid", credential: JSON.parse(value) };
+  } catch {
+    return { status: "invalid" };
+  }
 }

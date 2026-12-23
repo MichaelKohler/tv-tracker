@@ -1,6 +1,7 @@
 import {
   getPasswordValidationError,
   padNumber,
+  parsePasskeyCredential,
   safeRedirect,
   sanitizeInput,
   validateAndSanitizeEmail,
@@ -157,6 +158,35 @@ describe("Utility Functions", () => {
     it("returns padded number", () => {
       expect(padNumber(1)).equal("01");
       expect(padNumber(9)).equal("09");
+    });
+  });
+
+  describe("parsePasskeyCredential", () => {
+    it("returns missing for null", () => {
+      expect(parsePasskeyCredential(null)).toEqual({ status: "missing" });
+    });
+
+    it("returns missing for an empty string", () => {
+      expect(parsePasskeyCredential("")).toEqual({ status: "missing" });
+    });
+
+    it("returns missing for a file", () => {
+      expect(
+        parsePasskeyCredential(new File(["{}"], "credential.json"))
+      ).toEqual({ status: "missing" });
+    });
+
+    it("returns invalid for malformed JSON", () => {
+      expect(parsePasskeyCredential("{not json")).toEqual({
+        status: "invalid",
+      });
+    });
+
+    it("returns the parsed credential for valid JSON", () => {
+      expect(parsePasskeyCredential(JSON.stringify({ id: "cred" }))).toEqual({
+        status: "valid",
+        credential: { id: "cred" },
+      });
     });
   });
 });
