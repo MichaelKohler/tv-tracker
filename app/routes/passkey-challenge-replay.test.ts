@@ -336,6 +336,15 @@ describe("passkey challenge consumption", () => {
       const replay = await loginVerifyAction(routeArgs(loginRequest()));
 
       expect((login as Response).status).toBe(302);
+      expect(
+        await readChallenges((login as Response).headers.get("Set-Cookie"))
+      ).toEqual({
+        challenge: undefined,
+        reauthChallenge: expect.objectContaining({
+          challenge: REAUTH_CHALLENGE,
+        }),
+        sessionToken: expect.any(String),
+      });
       expect(getData(replay)).toEqual({ error: "Challenge already used" });
     });
 
@@ -628,7 +637,7 @@ describe("passkey challenge consumption", () => {
 
     it("keeps the login lifetime when clearing challenges", async () => {
       const login = await createUserSession({
-        request: new Request("http://localhost:3000/"),
+        session: await sessionStorage.getSession(),
         userId: "user-123",
         remember: true,
         redirectTo: "/tv",

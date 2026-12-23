@@ -121,15 +121,14 @@ export async function requireUser(request: Request) {
 }
 
 export async function prepareUserSession({
-  request,
+  session,
   remember,
   redirectTo,
 }: {
-  request: Request;
+  session: Session;
   remember: boolean;
   redirectTo: string;
 }) {
-  const session = await getSession(request);
   const lifetimeInSeconds = remember
     ? SEVEN_DAYS_IN_SECONDS
     : ONE_DAY_IN_SECONDS;
@@ -152,20 +151,20 @@ export async function prepareUserSession({
 }
 
 export async function createUserSession({
-  request,
+  session,
   userId,
   remember,
   redirectTo,
   credential,
 }: {
-  request: Request;
+  session: Session;
   userId: string;
   remember: boolean;
   redirectTo: string;
   credential: LoginCredential;
 }) {
   const { newSession, response } = await prepareUserSession({
-    request,
+    session,
     remember,
     redirectTo,
   });

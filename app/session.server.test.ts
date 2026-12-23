@@ -37,7 +37,7 @@ const requestWithCookie = (cookie?: string | null) =>
 
 const loginCookie = async (remember: boolean) => {
   const response = await createUserSession({
-    request: requestWithCookie(),
+    session: await getSession(requestWithCookie()),
     userId: "user-123",
     remember,
     redirectTo: "/tv",
@@ -147,7 +147,7 @@ describe("session revocation", () => {
     prisma.session.deleteMany.mockClear();
 
     await createUserSession({
-      request: requestWithCookie(setCookie),
+      session: await getSession(requestWithCookie(setCookie)),
       userId: "user-123",
       remember: false,
       redirectTo: "/tv",
@@ -179,9 +179,9 @@ describe("session revocation", () => {
   });
 
   describe("when the login credential changes before the session is written", () => {
-    const passwordLogin = () =>
+    const passwordLogin = async () =>
       createUserSession({
-        request: requestWithCookie(),
+        session: await getSession(requestWithCookie()),
         userId: "user-123",
         remember: false,
         redirectTo: "/tv",

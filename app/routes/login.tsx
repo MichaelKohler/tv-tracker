@@ -16,7 +16,7 @@ import {
 import { startAuthentication } from "@simplewebauthn/browser";
 
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
-import { createUserSession, getUserId } from "../session.server";
+import { createUserSession, getSession, getUserId } from "../session.server";
 import { hashEmail, logError, logInfo } from "../logger.server";
 import { safeRedirect, validateAndSanitizeEmail } from "../utils";
 import { CREDENTIAL_CHANGED_ERROR } from "../models/session.server";
@@ -106,7 +106,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   try {
     return await createUserSession({
-      request,
+      session: await getSession(request),
       userId: user.id,
       remember: remember === "on" ? true : false,
       redirectTo,

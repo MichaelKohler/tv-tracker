@@ -1,20 +1,15 @@
 import type { ActionFunctionArgs } from "react-router";
-import type { VerifiedAuthenticationResponse } from "@simplewebauthn/server";
-import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 
-import type { Passkey } from "../generated/prisma/browser";
-
+import {
+  type PasskeyVerification,
+  verifyPasskeyLogin,
+} from "../models/passkey.server";
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import {
   clearPasskeyChallenge,
   createUserSession,
   getPasskeyChallenge,
 } from "../session.server";
-import {
-  consumePasskeyChallenge,
-  getPasskeyByCredentialId,
-  updatePasskeyCounter,
-} from "../models/passkey.server";
 import type { RateLimitResult } from "../rate-limiter.server";
 import { action } from "./passkey.login-verify";
 import { assertIsDataWithResponseInit } from "../test-utils";
@@ -28,18 +23,9 @@ vi.mock("../rate-limiter.server", () => ({
   getClientIp: vi.fn<() => string>().mockReturnValue("127.0.0.1"),
 }));
 
-vi.mock("@simplewebauthn/server", async () => ({
-  ...(await vi.importActual("@simplewebauthn/server")),
-  verifyAuthenticationResponse:
-    vi.fn<() => Promise<VerifiedAuthenticationResponse>>(),
-}));
-
 vi.mock("../models/passkey.server", async () => ({
   ...(await vi.importActual("../models/passkey.server")),
-  consumePasskeyChallenge: vi.fn<() => Promise<boolean>>(),
-  getPasskeyByCredentialId:
-    vi.fn<() => Promise<(Passkey & { user: unknown }) | null>>(),
-  updatePasskeyCounter: vi.fn<() => Promise<Passkey>>(),
+  verifyPasskeyLogin: vi.fn<() => Promise<PasskeyVerification>>(),
 }));
 
 vi.mock("../session.server", async () => ({
@@ -47,39 +33,18 @@ vi.mock("../session.server", async () => ({
   getPasskeyChallenge: vi.fn<() => Promise<string | undefined>>(),
   clearPasskeyChallenge: vi.fn<() => Promise<unknown>>(),
   createUserSession: vi.fn<() => Promise<Response>>(),
-  sessionStorage: {
-    commitSession: vi.fn<() => Promise<string>>(),
-  },
 }));
 
 describe("Passkey Login Verify Route", () => {
-  const mockUser = {
-    id: "user-123",
-    email: "test@example.com",
-    plexToken: "plex-token",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-
-  const mockPasskey = {
-    id: "passkey-1",
+  const successfulVerification = {
+    success: true,
+    passkeyId: "passkey-1",
     userId: "user-123",
-    credentialId: "cred-123",
-    publicKey: Buffer.from([1, 2, 3, 4, 5]),
-    counter: BigInt(5),
-    transports: ["usb", "nfc"],
-    name: "My YubiKey",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    lastUsedAt: new Date(),
-    user: mockUser,
-  };
+  } as const;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(consumePasskeyChallenge).mockResolvedValue(true);
-    process.env.RP_ORIGIN = "http://localhost:5173";
-    process.env.RP_ID = "localhost";
+    vi.mocked(verifyPasskeyLogin).mockResolvedValue(successfulVerification);
   });
 
   it("should return 429 when rate limited", async () => {
@@ -107,7 +72,6 @@ describe("Passkey Login Verify Route", () => {
   it("should use IP-based key for rate limiting", async () => {
     vi.mocked(getClientIp).mockReturnValue("10.0.0.4");
     vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(null);
 
     const request = new Request("http://localhost:3000/passkey/login-verify", {
       method: "POST",
@@ -161,89 +125,39 @@ describe("Passkey Login Verify Route", () => {
     expect(response.data).toEqual({ error: "Invalid request body" });
   });
 
-  it("should return error if credential is missing", async () => {
-    vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
+  it.each([
+    ["Invalid credential", 400],
+    ["Verification failed", 400],
+    ["Challenge already used", 400],
+    ["Passkey not found", 404],
+  ])(
+    "should not log in when verification reports %s",
+    async (error, expectedStatus) => {
+      vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
+      vi.mocked(verifyPasskeyLogin).mockResolvedValue({
+        success: false,
+        error,
+      });
 
-    const request = new Request("http://localhost:3000/passkey/login-verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
+      const request = new Request(
+        "http://localhost:3000/passkey/login-verify",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ credential: { id: "cred-123" } }),
+        }
+      );
 
-    const response = await action({
-      request,
-    } as ActionFunctionArgs);
+      const response = await action({ request } as ActionFunctionArgs);
 
-    assertIsDataWithResponseInit(response);
-    expect(response.data).toEqual({ error: "Invalid credential" });
-  });
+      assertIsDataWithResponseInit(response);
+      expect(response.data).toEqual({ error });
+      expect(response.init?.status).toBe(expectedStatus);
+      expect(createUserSession).not.toHaveBeenCalled();
+    }
+  );
 
-  it("should return error if credential ID is missing", async () => {
-    vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
-
-    const request = new Request("http://localhost:3000/passkey/login-verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        credential: {},
-      }),
-    });
-
-    const response = await action({
-      request,
-    } as ActionFunctionArgs);
-
-    assertIsDataWithResponseInit(response);
-    expect(response.data).toEqual({ error: "Invalid credential" });
-  });
-
-  it("should return error if passkey not found", async () => {
-    vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(null);
-
-    const request = new Request("http://localhost:3000/passkey/login-verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        credential: { id: "cred-nonexistent" },
-      }),
-    });
-
-    const response = await action({
-      request,
-    } as ActionFunctionArgs);
-
-    expect(getPasskeyByCredentialId).toHaveBeenCalledWith("cred-nonexistent");
-    assertIsDataWithResponseInit(response);
-    expect(response.data).toEqual({ error: "Passkey not found" });
-  });
-
-  it("should return error if verification fails", async () => {
-    vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
-      verified: false,
-      // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      authenticationInfo: {} as any,
-    });
-
-    const request = new Request("http://localhost:3000/passkey/login-verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        credential: { id: "cred-123" },
-      }),
-    });
-
-    const response = await action({
-      request,
-    } as ActionFunctionArgs);
-
-    assertIsDataWithResponseInit(response);
-    expect(response.data).toEqual({ error: "Verification failed" });
-  });
-
-  it("should authenticate user and update counter on successful verification", async () => {
+  it("should create a session for the verified passkey's user", async () => {
     const mockChallenge = "test-challenge-abc";
     const mockSession = { id: "session-123" };
     const mockCredential = {
@@ -254,15 +168,6 @@ describe("Passkey Login Verify Route", () => {
     };
 
     vi.mocked(getPasskeyChallenge).mockResolvedValue(mockChallenge);
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
-      verified: true,
-      authenticationInfo: {
-        newCounter: 10,
-        credentialID: new Uint8Array(),
-        // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any,
-    });
     // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(clearPasskeyChallenge).mockResolvedValue(mockSession as any);
     vi.mocked(createUserSession).mockResolvedValue(
@@ -284,28 +189,18 @@ describe("Passkey Login Verify Route", () => {
       request,
     } as ActionFunctionArgs);
 
-    expect(verifyAuthenticationResponse).toHaveBeenCalledWith({
-      response: mockCredential,
-      expectedChallenge: mockChallenge,
-      expectedOrigin: "http://localhost:5173",
-      expectedRPID: "localhost",
-      credential: {
-        id: "cred-123",
-        publicKey: new Uint8Array([1, 2, 3, 4, 5]),
-        counter: 5,
-        transports: ["usb", "nfc"],
-      },
-    });
-
-    expect(updatePasskeyCounter).toHaveBeenCalledWith("passkey-1", BigInt(10));
-    expect(clearPasskeyChallenge).toHaveBeenCalledWith(request);
-    expect(createUserSession).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "user-123",
-        remember: false,
-        redirectTo: "/tv",
-      })
+    expect(verifyPasskeyLogin).toHaveBeenCalledWith(
+      mockCredential,
+      mockChallenge
     );
+    expect(clearPasskeyChallenge).toHaveBeenCalledWith(request);
+    expect(createUserSession).toHaveBeenCalledWith({
+      session: mockSession,
+      userId: "user-123",
+      remember: false,
+      redirectTo: "/tv",
+      credential: { passkeyId: "passkey-1" },
+    });
   });
 
   it.each([
@@ -315,15 +210,6 @@ describe("Passkey Login Verify Route", () => {
     "should report a session creation failure with %s",
     async (message, expectedData, expectedStatus) => {
       vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
-      vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-      vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
-        verified: true,
-        authenticationInfo: {
-          newCounter: 6,
-          credentialID: new Uint8Array(),
-          // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any,
-      });
       // oxlint-disable-next-line @typescript-eslint/no-explicit-any
       vi.mocked(clearPasskeyChallenge).mockResolvedValue({} as any);
       vi.mocked(createUserSession).mockRejectedValueOnce(new Error(message));
@@ -354,15 +240,6 @@ describe("Passkey Login Verify Route", () => {
     const mockSession = { id: "session-123" };
 
     vi.mocked(getPasskeyChallenge).mockResolvedValue(mockChallenge);
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
-      verified: true,
-      authenticationInfo: {
-        newCounter: 6,
-        credentialID: new Uint8Array(),
-        // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any,
-    });
     // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(clearPasskeyChallenge).mockResolvedValue(mockSession as any);
     vi.mocked(createUserSession).mockResolvedValue(
@@ -393,15 +270,6 @@ describe("Passkey Login Verify Route", () => {
     const mockSession = { id: "session-123" };
 
     vi.mocked(getPasskeyChallenge).mockResolvedValue(mockChallenge);
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
-      verified: true,
-      authenticationInfo: {
-        newCounter: 6,
-        credentialID: new Uint8Array(),
-        // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any,
-    });
     // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(clearPasskeyChallenge).mockResolvedValue(mockSession as any);
     vi.mocked(createUserSession).mockResolvedValue(
@@ -428,8 +296,7 @@ describe("Passkey Login Verify Route", () => {
 
   it("should handle verification errors gracefully", async () => {
     vi.mocked(getPasskeyChallenge).mockResolvedValue("test-challenge");
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-    vi.mocked(verifyAuthenticationResponse).mockRejectedValue(
+    vi.mocked(verifyPasskeyLogin).mockRejectedValue(
       new Error("Verification error")
     );
 
@@ -449,62 +316,11 @@ describe("Passkey Login Verify Route", () => {
     expect(response.data).toEqual({ error: "Failed to authenticate passkey" });
   });
 
-  it("should use environment variables for origin and RP ID", async () => {
-    process.env.RP_ORIGIN = "https://example.com";
-    process.env.RP_ID = "example.com";
-
-    const mockChallenge = "test-challenge";
-    const mockSession = { id: "session-123" };
-
-    vi.mocked(getPasskeyChallenge).mockResolvedValue(mockChallenge);
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
-      verified: true,
-      authenticationInfo: {
-        newCounter: 6,
-        credentialID: new Uint8Array(),
-        // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any,
-    });
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(clearPasskeyChallenge).mockResolvedValue(mockSession as any);
-    vi.mocked(createUserSession).mockResolvedValue(
-      // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      Response.redirect("http://localhost:3000/tv") as any
-    );
-
-    const request = new Request("http://localhost:3000/passkey/login-verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        credential: { id: "cred-123" },
-      }),
-    });
-
-    await action({ request } as ActionFunctionArgs);
-
-    expect(verifyAuthenticationResponse).toHaveBeenCalledWith(
-      expect.objectContaining({
-        expectedOrigin: "https://example.com",
-        expectedRPID: "example.com",
-      })
-    );
-  });
-
   it("should sanitize redirectTo using safeRedirect", async () => {
     const mockChallenge = "test-challenge";
     const mockSession = { id: "session-123" };
 
     vi.mocked(getPasskeyChallenge).mockResolvedValue(mockChallenge);
-    vi.mocked(getPasskeyByCredentialId).mockResolvedValue(mockPasskey);
-    vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
-      verified: true,
-      authenticationInfo: {
-        newCounter: 6,
-        credentialID: new Uint8Array(),
-        // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any,
-    });
     // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(clearPasskeyChallenge).mockResolvedValue(mockSession as any);
     vi.mocked(createUserSession).mockResolvedValue(

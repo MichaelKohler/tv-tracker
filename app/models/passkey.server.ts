@@ -13,6 +13,11 @@ import { logError } from "../logger.server";
 import { prisma } from "../db.server";
 
 export const LAST_CREDENTIAL_ERROR = "LAST_CREDENTIAL";
+export const PASSKEY_NOT_FOUND_ERROR = "Passkey not found";
+
+export type PasskeyVerification =
+  | { success: true; passkeyId: string; userId: string }
+  | { success: false; error: string };
 
 export async function getPasskeysByUserId(userId: string) {
   return prisma.passkey.findMany({
@@ -132,54 +137,69 @@ export async function consumePasskeyChallenge(challenge: string) {
   return count === 1;
 }
 
+async function verifyAssertion(
+  credentialJSON: AuthenticationResponseJSON,
+  expectedChallenge: string,
+  expectedUserId?: string
+): Promise<PasskeyVerification> {
+  if (!credentialJSON || !credentialJSON.id) {
+    return { success: false, error: "Invalid credential" };
+  }
+
+  const passkey = await getPasskeyByCredentialId(credentialJSON.id);
+
+  if (!passkey) {
+    return { success: false, error: PASSKEY_NOT_FOUND_ERROR };
+  }
+
+  if (expectedUserId !== undefined && passkey.userId !== expectedUserId) {
+    return { success: false, error: "Passkey does not belong to user" };
+  }
+
+  const relyingParty = getRelyingPartyConfig();
+  const verification = await verifyAuthenticationResponse({
+    response: credentialJSON,
+    expectedChallenge,
+    expectedOrigin: relyingParty.origin,
+    expectedRPID: relyingParty.id,
+    credential: {
+      id: passkey.credentialId,
+      publicKey: new Uint8Array(passkey.publicKey),
+      counter: Number(passkey.counter),
+      transports: passkey.transports,
+    },
+  });
+
+  if (!verification.verified) {
+    return { success: false, error: "Verification failed" };
+  }
+
+  if (!(await consumePasskeyChallenge(expectedChallenge))) {
+    return { success: false, error: "Challenge already used" };
+  }
+
+  await updatePasskeyCounter(
+    passkey.id,
+    BigInt(verification.authenticationInfo.newCounter)
+  );
+
+  return { success: true, passkeyId: passkey.id, userId: passkey.userId };
+}
+
+export async function verifyPasskeyLogin(
+  credentialJSON: AuthenticationResponseJSON,
+  expectedChallenge: string
+) {
+  return verifyAssertion(credentialJSON, expectedChallenge);
+}
+
 export async function verifyPasskeyAuthentication(
   credentialJSON: AuthenticationResponseJSON,
   expectedChallenge: string,
   userId: string
 ): Promise<{ success: boolean; error?: string }> {
-  if (!credentialJSON || !credentialJSON.id) {
-    return { success: false, error: "Invalid credential" };
-  }
-
   try {
-    const passkey = await getPasskeyByCredentialId(credentialJSON.id);
-
-    if (!passkey) {
-      return { success: false, error: "Passkey not found" };
-    }
-
-    if (passkey.userId !== userId) {
-      return { success: false, error: "Passkey does not belong to user" };
-    }
-
-    const relyingParty = getRelyingPartyConfig();
-    const verification = await verifyAuthenticationResponse({
-      response: credentialJSON,
-      expectedChallenge,
-      expectedOrigin: relyingParty.origin,
-      expectedRPID: relyingParty.id,
-      credential: {
-        id: passkey.credentialId,
-        publicKey: new Uint8Array(passkey.publicKey),
-        counter: Number(passkey.counter),
-        transports: passkey.transports,
-      },
-    });
-
-    if (!verification.verified) {
-      return { success: false, error: "Verification failed" };
-    }
-
-    if (!(await consumePasskeyChallenge(expectedChallenge))) {
-      return { success: false, error: "Challenge already used" };
-    }
-
-    await updatePasskeyCounter(
-      passkey.id,
-      BigInt(verification.authenticationInfo.newCounter)
-    );
-
-    return { success: true };
+    return await verifyAssertion(credentialJSON, expectedChallenge, userId);
   } catch (error) {
     logError("Passkey authentication verification error", {}, error);
     return { success: false, error: "Failed to verify passkey" };
