@@ -58,6 +58,7 @@ Create `.env` file from `.env.example`:
 
 - `DATABASE_URL`: PostgreSQL connection string (required)
 - `SESSION_SECRET`: Session encryption key (required)
+- `RP_NAME`, `RP_ID`, `RP_ORIGIN`: Passkey relying party, also used as the origin of links in emails. Read them only through `getRelyingPartyConfig()` in `app/config.server.ts`. Outside production they default to `localhost` and `http://localhost:5173`; in production `RP_ID` and `RP_ORIGIN` are required. `entry.server.tsx` validates them when the server starts: `RP_ORIGIN` must be a bare origin, using https unless it is localhost, and `RP_ID` must be its hostname or a parent domain of it
 - SMTP settings (optional, for email features)
 - Feature flags: Handled through flipt.io, using the `flags.ts` file. The environment is set in the `FLIPT_ENVIRONMENT` variable. An empty string means everything is enabled.
 

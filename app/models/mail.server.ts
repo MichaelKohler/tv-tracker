@@ -4,6 +4,7 @@ import striptags from "striptags";
 import type { Passkey, PasswordReset, User } from "../generated/prisma/client";
 
 import { hashEmail, logError, logInfo } from "../logger.server";
+import { getRelyingPartyConfig } from "../config.server";
 
 export async function sendPasswordResetMail({
   email,
@@ -12,8 +13,7 @@ export async function sendPasswordResetMail({
   email: User["email"];
   token: PasswordReset["token"];
 }) {
-  const { SMTP_HOST, SMTP_PORT, SMTP_EMAIL, SMTP_PASSWORD, RP_ORIGIN } =
-    process.env;
+  const { SMTP_HOST, SMTP_PORT, SMTP_EMAIL, SMTP_PASSWORD } = process.env;
 
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_EMAIL || !SMTP_PASSWORD) {
     logInfo("SMTP not configured - password reset email will not be sent", {
@@ -38,7 +38,7 @@ export async function sendPasswordResetMail({
     },
   });
 
-  const origin = RP_ORIGIN || "http://localhost:5173";
+  const { origin } = getRelyingPartyConfig();
   const resetLink = `${origin}/account?token=${token}`;
 
   const htmlContent = `
@@ -160,8 +160,7 @@ export async function sendPasskeyCreatedMail({
   passkeyName: Passkey["name"];
   createdAt: Passkey["createdAt"];
 }) {
-  const { SMTP_HOST, SMTP_PORT, SMTP_EMAIL, SMTP_PASSWORD, RP_ORIGIN } =
-    process.env;
+  const { SMTP_HOST, SMTP_PORT, SMTP_EMAIL, SMTP_PASSWORD } = process.env;
 
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_EMAIL || !SMTP_PASSWORD) {
     logInfo("SMTP not configured - passkey created email will not be sent", {
@@ -191,7 +190,7 @@ export async function sendPasskeyCreatedMail({
     timeStyle: "long",
   });
 
-  const origin = RP_ORIGIN || "http://localhost:5173";
+  const { origin } = getRelyingPartyConfig();
 
   const htmlContent = `
     <!DOCTYPE html>

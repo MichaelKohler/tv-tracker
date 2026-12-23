@@ -1,4 +1,3 @@
-import type { AuthenticatorTransport } from "@simplewebauthn/browser";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { generateRegistrationOptions } from "@simplewebauthn/server";
@@ -11,6 +10,7 @@ import {
   setPasskeyChallenge,
 } from "../session.server";
 import { getPasskeysByUserId } from "../models/passkey.server";
+import { getRelyingPartyConfig } from "../config.server";
 import { logInfo } from "../logger.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -32,16 +32,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const existingPasskeys = await getPasskeysByUserId(user.id);
 
+  const relyingParty = getRelyingPartyConfig();
   const options = await generateRegistrationOptions({
-    rpName: process.env.RP_NAME || "TV Tracker",
-    rpID: process.env.RP_ID || "localhost",
+    rpName: relyingParty.name,
+    rpID: relyingParty.id,
     userName: user.email,
     userDisplayName: user.email,
     attestationType: "none",
     excludeCredentials: existingPasskeys.map(
       (passkey: (typeof existingPasskeys)[number]) => ({
         id: passkey.credentialId,
-        transports: passkey.transports as AuthenticatorTransport[],
+        transports: passkey.transports,
       })
     ),
     authenticatorSelection: {

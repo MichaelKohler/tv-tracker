@@ -16,6 +16,7 @@ import {
   updatePasskeyCounter,
 } from "../models/passkey.server";
 import { CREDENTIAL_CHANGED_ERROR } from "../models/session.server";
+import { getRelyingPartyConfig } from "../config.server";
 import { logInfo } from "../logger.server";
 import { readJsonObject } from "../json-body.server";
 import { safeRedirect } from "../utils";
@@ -65,26 +66,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return data({ error: "Passkey not found" }, { status: 404 });
     }
 
+    const relyingParty = getRelyingPartyConfig();
     const verification = await verifyAuthenticationResponse({
       response: credential,
       expectedChallenge: challenge,
-      expectedOrigin: process.env.RP_ORIGIN || "http://localhost:5173",
-      expectedRPID: process.env.RP_ID || "localhost",
+      expectedOrigin: relyingParty.origin,
+      expectedRPID: relyingParty.id,
       credential: {
         id: passkey.credentialId,
         publicKey: new Uint8Array(passkey.publicKey),
         counter: Number(passkey.counter),
-        transports: passkey.transports as
-          | (
-              | "ble"
-              | "cable"
-              | "hybrid"
-              | "internal"
-              | "nfc"
-              | "smart-card"
-              | "usb"
-            )[]
-          | undefined,
+        transports: passkey.transports,
       },
     });
 
