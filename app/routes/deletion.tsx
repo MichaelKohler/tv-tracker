@@ -7,7 +7,6 @@ import {
   useNavigation,
   useSubmit,
 } from "react-router";
-import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { useState } from "react";
 
@@ -31,6 +30,7 @@ import {
 } from "../models/passkey.server";
 import { logError, logInfo } from "../logger.server";
 import { checkPasswordAttemptLimit } from "../rate-limiter.server";
+import { parsePasskeyCredential } from "../utils";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   logInfo("Account deletion page accessed", {});
@@ -82,13 +82,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const formData = await request.formData();
   const password = formData.get("password");
-  const passkeyCredentialString = formData.get("passkeyCredential");
+  const passkeyInput = parsePasskeyCredential(
+    formData.get("passkeyCredential")
+  );
 
-  if (passkeyCredentialString) {
-    let passkeyCredential: AuthenticationResponseJSON;
-    try {
-      passkeyCredential = JSON.parse(passkeyCredentialString as string);
-    } catch {
+  if (passkeyInput.status !== "missing") {
+    if (passkeyInput.status === "invalid") {
       return data(
         {
           errors: {
@@ -114,7 +113,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     const verification = await verifyPasskeyAuthentication(
-      passkeyCredential,
+      passkeyInput.credential,
       challenge,
       user.id
     );

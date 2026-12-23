@@ -895,8 +895,7 @@ describe("Account Route", () => {
       expect(changePassword).toHaveBeenCalledWith(
         "",
         "newnewPassword",
-        "someToken",
-        undefined
+        "someToken"
       );
     });
 
