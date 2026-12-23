@@ -7,6 +7,10 @@ import { createReadableStreamFromReadable } from "@react-router/node";
 import { ServerRouter } from "react-router";
 import { renderToPipeableStream } from "react-dom/server";
 
+import { getRelyingPartyConfig } from "./config.server";
+
+getRelyingPartyConfig();
+
 export const streamTimeout = 5_000;
 
 export default Sentry.createSentryHandleRequest({

@@ -7,6 +7,7 @@ import {
   sessionStorage,
   setPasskeyReauthChallenge,
 } from "../session.server";
+import { getRelyingPartyConfig } from "../config.server";
 import { logInfo } from "../logger.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -14,8 +15,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   await requireUser(request);
 
+  const relyingParty = getRelyingPartyConfig();
   const options = await generateAuthenticationOptions({
-    rpID: process.env.RP_ID || "localhost",
+    rpID: relyingParty.id,
     allowCredentials: [],
     userVerification: "required",
   });

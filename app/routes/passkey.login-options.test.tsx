@@ -38,6 +38,7 @@ describe("Passkey Login Options Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.RP_ID = "localhost";
+    process.env.RP_ORIGIN = "http://localhost:5173";
   });
 
   it("should return authentication options", async () => {
@@ -77,6 +78,7 @@ describe("Passkey Login Options Route", () => {
 
   it("should use environment variable for RP ID", async () => {
     process.env.RP_ID = "example.com";
+    process.env.RP_ORIGIN = "https://example.com";
 
     const mockSession = { id: "session-123" };
     const mockOptions = {

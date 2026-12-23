@@ -58,6 +58,7 @@ describe("Passkey Register Options Route", () => {
 
     process.env.RP_NAME = "TV Tracker";
     process.env.RP_ID = "localhost";
+    process.env.RP_ORIGIN = "http://localhost:5173";
   });
 
   it("should not return registration options if the feature is disabled", async () => {
@@ -190,6 +191,7 @@ describe("Passkey Register Options Route", () => {
   it("should use environment variables for RP configuration", async () => {
     process.env.RP_NAME = "Custom App";
     process.env.RP_ID = "example.com";
+    process.env.RP_ORIGIN = "https://example.com";
 
     const mockSession = { id: "session-123" };
     const mockOptions = { challenge: "test-challenge" };

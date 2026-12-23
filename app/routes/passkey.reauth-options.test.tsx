@@ -44,6 +44,7 @@ describe("Passkey Reauth Options Route", () => {
     vi.clearAllMocks();
     vi.mocked(requireUser).mockResolvedValue(mockUser);
     process.env.RP_ID = "localhost";
+    process.env.RP_ORIGIN = "http://localhost:5173";
   });
 
   it("should require authentication", async () => {
@@ -92,6 +93,7 @@ describe("Passkey Reauth Options Route", () => {
 
   it("should use RP_ID environment variable", async () => {
     process.env.RP_ID = "example.com";
+    process.env.RP_ORIGIN = "https://example.com";
 
     const mockOptions = { challenge: "challenge-xyz" };
     const mockSession = { id: "session-123" };

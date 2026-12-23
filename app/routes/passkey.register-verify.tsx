@@ -24,6 +24,7 @@ import {
 } from "../models/passkey.server";
 import { userHasPassword, verifyLogin } from "../models/user.server";
 import { checkPasswordAttemptLimit } from "../rate-limiter.server";
+import { getRelyingPartyConfig } from "../config.server";
 import { logInfo } from "../logger.server";
 import { readJsonObject } from "../json-body.server";
 import { sendPasskeyCreatedMail } from "../models/mail.server";
@@ -129,11 +130,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
 
   try {
+    const relyingParty = getRelyingPartyConfig();
     const verification = await verifyRegistrationResponse({
       response: credential,
       expectedChallenge: challenge,
-      expectedOrigin: process.env.RP_ORIGIN || "http://localhost:5173",
-      expectedRPID: process.env.RP_ID || "localhost",
+      expectedOrigin: relyingParty.origin,
+      expectedRPID: relyingParty.id,
     });
 
     if (!verification.verified || !verification.registrationInfo) {

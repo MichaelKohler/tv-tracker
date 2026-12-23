@@ -8,6 +8,7 @@ import {
 } from "./session.server";
 import { PASSKEY_CHALLENGE_TTL_MS } from "../constants";
 import type { Prisma } from "../generated/prisma/client";
+import { getRelyingPartyConfig } from "../config.server";
 import { logError } from "../logger.server";
 import { prisma } from "../db.server";
 
@@ -151,26 +152,17 @@ export async function verifyPasskeyAuthentication(
       return { success: false, error: "Passkey does not belong to user" };
     }
 
+    const relyingParty = getRelyingPartyConfig();
     const verification = await verifyAuthenticationResponse({
       response: credentialJSON,
       expectedChallenge,
-      expectedOrigin: process.env.RP_ORIGIN || "http://localhost:5173",
-      expectedRPID: process.env.RP_ID || "localhost",
+      expectedOrigin: relyingParty.origin,
+      expectedRPID: relyingParty.id,
       credential: {
         id: passkey.credentialId,
         publicKey: new Uint8Array(passkey.publicKey),
         counter: Number(passkey.counter),
-        transports: passkey.transports as
-          | (
-              | "ble"
-              | "cable"
-              | "hybrid"
-              | "internal"
-              | "nfc"
-              | "smart-card"
-              | "usb"
-            )[]
-          | undefined,
+        transports: passkey.transports,
       },
     });
 

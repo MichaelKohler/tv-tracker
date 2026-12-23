@@ -20,6 +20,7 @@ describe("mail.server", () => {
       SMTP_PORT: "587",
       SMTP_EMAIL: "noreply@example.com",
       SMTP_PASSWORD: "password123",
+      RP_ID: "tvtracker.example.com",
       RP_ORIGIN: "https://tvtracker.example.com",
     };
 
@@ -83,6 +84,7 @@ describe("mail.server", () => {
     it("should use default origin when RP_ORIGIN is not set", async () => {
       mockSendMail.mockResolvedValue({});
       delete process.env.RP_ORIGIN;
+      delete process.env.RP_ID;
 
       await sendPasswordResetMail({
         email: "user@example.com",
@@ -191,6 +193,7 @@ describe("mail.server", () => {
     it("should use default origin when RP_ORIGIN is not set", async () => {
       mockSendMail.mockResolvedValue({});
       delete process.env.RP_ORIGIN;
+      delete process.env.RP_ID;
 
       const createdAt = new Date("2025-01-01T12:00:00Z");
 

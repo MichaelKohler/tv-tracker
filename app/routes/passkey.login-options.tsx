@@ -4,6 +4,7 @@ import { generateAuthenticationOptions } from "@simplewebauthn/server";
 
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import { sessionStorage, setPasskeyChallenge } from "../session.server";
+import { getRelyingPartyConfig } from "../config.server";
 import { logInfo } from "../logger.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -22,8 +23,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     );
   }
 
+  const relyingParty = getRelyingPartyConfig();
   const options = await generateAuthenticationOptions({
-    rpID: process.env.RP_ID || "localhost",
+    rpID: relyingParty.id,
     allowCredentials: [],
     userVerification: "required",
   });
