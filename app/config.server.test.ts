@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getRelyingPartyConfig } from "./config.server";
+import { getRelyingPartyConfig, getSentryEnvironment } from "./config.server";
 
 describe("getRelyingPartyConfig", () => {
   it("falls back to localhost defaults outside production", () => {
@@ -86,5 +86,26 @@ describe("getRelyingPartyConfig", () => {
         RP_ORIGIN: "https://badexample.com",
       })
     ).toThrow("must equal the RP_ORIGIN hostname");
+  });
+});
+
+describe("getSentryEnvironment", () => {
+  it("prefers SENTRY_ENVIRONMENT", () => {
+    expect(
+      getSentryEnvironment({
+        NODE_ENV: "production",
+        SENTRY_ENVIRONMENT: "staging",
+      })
+    ).toBe("staging");
+  });
+
+  it("falls back to NODE_ENV when SENTRY_ENVIRONMENT is empty", () => {
+    expect(
+      getSentryEnvironment({ NODE_ENV: "production", SENTRY_ENVIRONMENT: "" })
+    ).toBe("production");
+  });
+
+  it("falls back to development when nothing is set", () => {
+    expect(getSentryEnvironment({} as NodeJS.ProcessEnv)).toBe("development");
   });
 });

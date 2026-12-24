@@ -4,7 +4,7 @@ import {
   createRoutesStub,
   createStaticHandler,
 } from "react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 import { FLAGS, evaluateBoolean } from "./flags.server";
 import {
@@ -14,7 +14,7 @@ import {
 import { getUser, getUserId } from "./session.server";
 import { useIsLoggedIn } from "./utils";
 
-import { ErrorBoundary, loader, middleware } from "./root";
+import DefaultApp, { ErrorBoundary, loader, middleware } from "./root";
 
 vi.mock("./db.server");
 vi.mock("./flags.server");
@@ -98,6 +98,31 @@ describe("root loader", () => {
     vi.mocked(getUser).mockRejectedValue(forcedLogout);
 
     await expect(callLoader()).rejects.toBe(forcedLogout);
+  });
+});
+
+describe("Sentry environment", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is rendered on the document for the client to read", async () => {
+    vi.stubEnv("SENTRY_ENVIRONMENT", "staging");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getUser).mockResolvedValue(null);
+
+    const Stub = createRoutesStub([
+      { id: "root", path: "/", loader: callLoader, Component: DefaultApp },
+    ]);
+
+    render(<Stub />);
+
+    await waitFor(() =>
+      expect(document.querySelector("html")).toHaveAttribute(
+        "data-sentry-environment",
+        "staging"
+      )
+    );
   });
 });
 
