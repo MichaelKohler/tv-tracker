@@ -19,15 +19,15 @@ async function check() {
       id: true,
     },
   });
-  const episodeIds = allEpisodes.map(
-    (episode: (typeof allEpisodes)[number]) => episode.id
+  const episodeIds = new Set(
+    allEpisodes.map((episode: (typeof allEpisodes)[number]) => episode.id)
   );
 
   for (const episodeId of uniqueEpisodeToCheckIds) {
     console.log("-----------------------");
     console.log(`Triggering check of ${String(episodeId)}`);
 
-    if (!episodeIds.includes(episodeId)) {
+    if (!episodeIds.has(episodeId)) {
       console.log(`Episode ${String(episodeId)} does not exist`);
       await prisma.episodeOnUser.deleteMany({
         where: {

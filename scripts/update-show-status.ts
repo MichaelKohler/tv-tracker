@@ -1,8 +1,7 @@
 import type { Show } from "../app/generated/prisma/client";
 
 import { FLAGS, evaluateBooleanFromScripts } from "../app/flags.server";
-import type { TVMazeShowResponse } from "../app/types/tvmaze";
-import { TV_GET_API_PREFIX } from "../app/constants";
+import { fetchShowIfExists } from "../app/models/maze.server";
 import { prisma } from "../app/db.server";
 
 async function updateShowStatuses() {
@@ -14,7 +13,7 @@ async function updateShowStatuses() {
   );
   if (!fetchFromSource) {
     console.log("Feature flag for fetching from source is disabled, skipping");
-    process.exit(1);
+    return;
   }
 
   // Get all shows with null end status
@@ -83,7 +82,7 @@ async function checkAndUpdateShow(
   show: Pick<Show, "id" | "name" | "mazeId" | "ended">
 ): Promise<boolean> {
   try {
-    const tvMazeShow = await fetchShowFromAPI(show.mazeId);
+    const tvMazeShow = await fetchShowIfExists(show.mazeId);
 
     if (!tvMazeShow) {
       console.log(`Show not found in TVMaze API: ${show.name}`);
@@ -103,45 +102,6 @@ async function checkAndUpdateShow(
     return false;
   } catch (error) {
     console.error(`Failed to check show ${show.name}:`, error);
-    throw error;
-  }
-}
-
-async function fetchShowFromAPI(
-  mazeId: string,
-  retryCount = 0
-): Promise<TVMazeShowResponse | null> {
-  const maxRetries = 3;
-
-  try {
-    const response = await fetch(`${TV_GET_API_PREFIX}${mazeId}`);
-
-    if (response.status === 429 && retryCount < maxRetries) {
-      console.log(
-        `Rate limited, waiting 5 seconds... (attempt ${retryCount + 1}/${maxRetries})`
-      );
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      return await fetchShowFromAPI(mazeId, retryCount + 1);
-    }
-
-    if (response.status === 404) {
-      console.log(`Show with mazeId ${mazeId} not found in TVMaze API`);
-      return null;
-    }
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error(
-        `HTTP error ${response.status} for mazeId ${mazeId}:`,
-        errorText
-      );
-      throw new Error(`HTTP error ${response.status}`);
-    }
-
-    return response.json() as Promise<TVMazeShowResponse>;
-  } catch (error: unknown) {
-    // Handle network or other errors
-    console.error(`Network/unknown error for mazeId ${mazeId}:`, error);
     throw error;
   }
 }

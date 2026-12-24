@@ -2,6 +2,7 @@ import {
   TVMazeAPIError,
   fetchJSONWithRateLimitRetry,
   fetchSearchResults,
+  fetchShowIfExists,
   fetchShowWithEmbededEpisodes,
 } from "./maze.server";
 
@@ -363,6 +364,62 @@ describe("maze.server", () => {
         expect.stringContaining(
           'Invalid response format for search query "test": expected array'
         )
+      );
+    });
+  });
+
+  describe("fetchShowIfExists", () => {
+    it("returns the show", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 123, ended: "2024-01-01" }),
+      });
+
+      await expect(fetchShowIfExists("123")).resolves.toEqual({
+        id: 123,
+        ended: "2024-01-01",
+      });
+      expect(mockFetch).toHaveBeenCalledWith(
+        "https://api.tvmaze.com/shows/123",
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+
+    it("returns null on a 404", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 404,
+        statusText: "Not Found",
+      });
+
+      await expect(fetchShowIfExists("999")).resolves.toBeNull();
+    });
+
+    it("retries after a rate limit", async () => {
+      mockFetch
+        .mockResolvedValueOnce({ ok: false, status: 429 })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ id: 123 }),
+        });
+
+      await expect(
+        fetchShowIfExists("123", { retryDelayMs: 0 })
+      ).resolves.toEqual({ id: 123 });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("throws on other HTTP errors", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: "Internal Server Error",
+      });
+
+      await expect(fetchShowIfExists("123")).rejects.toThrow(
+        "500 Internal Server Error"
       );
     });
   });

@@ -1,18 +1,12 @@
 import type { Episode, Show } from "../app/generated/prisma/client";
 
+import { getOnlyShowByName } from "../app/models/show.server";
+import { parseWholeNumber } from "../app/models/script-input.server";
 import { prisma } from "../app/db.server";
 
 async function deleteSeason(showName: Show["name"], season: Episode["season"]) {
   console.log(`Fetching show ${showName} from DB..`);
-  const show = await prisma.show.findFirst({
-    where: {
-      name: showName,
-    },
-  });
-
-  if (!show) {
-    throw new Error("EXISTING_SHOW_NOT_FOUND");
-  }
+  const show = await getOnlyShowByName(showName);
 
   console.log(`Deleting season ${season} for show ${showName} in DB...`);
   const { count } = await prisma.episode.deleteMany({
@@ -43,12 +37,15 @@ if (!TV_EPISODE_SEASON) {
   process.exit(1);
 }
 
-const season = parseInt(TV_EPISODE_SEASON, 10);
+let season: number;
 
-if (isNaN(season) || season < 1) {
-  console.error("TV_EPISODE_SEASON must be a valid positive integer");
+try {
+  season = parseWholeNumber("TV_EPISODE_SEASON", TV_EPISODE_SEASON, 1);
+} catch (e) {
+  console.error((e as Error).message);
   process.exit(1);
 }
+
 deleteSeason(TV_SHOW_NAME, season).catch((e) => {
   console.error(e.message);
   process.exit(1);

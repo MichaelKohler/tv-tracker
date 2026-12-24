@@ -1,4 +1,4 @@
-import type { Episode, Show, User } from "../generated/prisma/client";
+import type { Episode, Prisma, Show, User } from "../generated/prisma/client";
 
 import {
   formatMonthKeyLabel,
@@ -540,4 +540,36 @@ export async function getLast12MonthsStats(userId: User["id"]) {
   );
 
   return monthlyStatsArray;
+}
+
+export async function createMissingEpisodes(
+  showId: Show["id"],
+  episodes: Omit<Prisma.EpisodeCreateManyInput, "showId">[]
+) {
+  const existingEpisodes = await prisma.episode.findMany({
+    where: {
+      showId,
+    },
+    select: {
+      mazeId: true,
+    },
+  });
+  const existingMazeIds = new Set(
+    existingEpisodes.map(
+      (episode: (typeof existingEpisodes)[number]) => episode.mazeId
+    )
+  );
+  const missingEpisodes = episodes.filter(
+    (episode) => !existingMazeIds.has(episode.mazeId)
+  );
+
+  if (missingEpisodes.length === 0) {
+    return 0;
+  }
+
+  const { count } = await prisma.episode.createMany({
+    data: missingEpisodes.map((episode) => ({ ...episode, showId })),
+  });
+
+  return count;
 }

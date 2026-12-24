@@ -6,6 +6,7 @@ import {
   getAllRunningShowIds,
   getArchivedShowsCountForUser,
   getConnectedShowCount,
+  getOnlyShowByName,
   getShowById,
   getShowByUserIdAndName,
   getShowCount,
@@ -1034,6 +1035,36 @@ describe("Show Model", () => {
         userId: "userId",
         archived: true,
       },
+    });
+  });
+
+  describe("getOnlyShowByName", () => {
+    it("returns the show when the name is unique", async () => {
+      vi.mocked(prisma.show.findMany).mockResolvedValue([SHOW]);
+
+      await expect(getOnlyShowByName(SHOW.name)).resolves.toEqual(SHOW);
+      expect(prisma.show.findMany).toHaveBeenCalledWith({
+        where: { name: SHOW.name },
+      });
+    });
+
+    it("throws when no show has the name", async () => {
+      vi.mocked(prisma.show.findMany).mockResolvedValue([]);
+
+      await expect(getOnlyShowByName("Unknown")).rejects.toThrow(
+        "EXISTING_SHOW_NOT_FOUND"
+      );
+    });
+
+    it("throws when several shows share the name", async () => {
+      vi.mocked(prisma.show.findMany).mockResolvedValue([
+        SHOW,
+        { ...SHOW, id: "other", mazeId: "other" },
+      ]);
+
+      await expect(getOnlyShowByName(SHOW.name)).rejects.toThrow(
+        `MULTIPLE_SHOWS_FOUND: ${SHOW.name}`
+      );
     });
   });
 });

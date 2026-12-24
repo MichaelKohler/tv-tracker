@@ -318,36 +318,35 @@ describe("Flags", () => {
       });
     });
 
-    it("returns default value when flipt client throws error", async () => {
-      mockBooleanFn.mockRejectedValue(new Error("Connection timeout"));
+    it("returns false when the flag is disabled", async () => {
+      mockBooleanFn.mockResolvedValue({ enabled: false });
 
-      const result = await evaluateBooleanFromScripts(FLAGS.FETCH_FROM_SOURCE);
-
-      expect(result).equal(DEFAULT_FLAG_VALUES[FLAGS.FETCH_FROM_SOURCE]);
+      await expect(
+        evaluateBooleanFromScripts(FLAGS.FETCH_FROM_SOURCE)
+      ).resolves.toBe(false);
     });
 
-    it("returns default value when flipt client returns null", async () => {
+    it("throws when flipt client throws error", async () => {
+      const cause = new Error("Connection timeout");
+      mockBooleanFn.mockRejectedValue(cause);
+
+      const error = await evaluateBooleanFromScripts(
+        FLAGS.FETCH_FROM_SOURCE
+      ).catch((e) => e);
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toBe(
+        "Failed to evaluate boolean flag fetch-from-source from scripts"
+      );
+      expect(error.cause).toBe(cause);
+    });
+
+    it("throws when flipt client returns null", async () => {
       mockBooleanFn.mockResolvedValue(null);
 
-      const result = await evaluateBooleanFromScripts(FLAGS.FETCH_FROM_SOURCE);
-
-      expect(result).equal(DEFAULT_FLAG_VALUES[FLAGS.FETCH_FROM_SOURCE]);
-    });
-
-    it("returns true for SIGNUP_DISABLED flag on error", async () => {
-      mockBooleanFn.mockRejectedValue(new Error("Network error"));
-
-      const result = await evaluateBooleanFromScripts(FLAGS.SIGNUP_DISABLED);
-
-      expect(result).equal(true);
-    });
-
-    it("returns false for unknown flag on error", async () => {
-      mockBooleanFn.mockRejectedValue(new Error("Network error"));
-
-      const result = await evaluateBooleanFromScripts("unknown-flag");
-
-      expect(result).equal(false);
+      await expect(
+        evaluateBooleanFromScripts(FLAGS.FETCH_FROM_SOURCE)
+      ).rejects.toThrow("Flipt returned no result for flag fetch-from-source");
     });
   });
 });

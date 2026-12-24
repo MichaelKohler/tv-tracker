@@ -1,5 +1,6 @@
 import type { Show } from "../app/generated/prisma/client";
 
+import { getOnlyShowByName } from "../app/models/show.server";
 import { prisma } from "../app/db.server";
 
 const END_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,21 +31,7 @@ function parseEndDate(rawEndDate: string): Date | null {
 
 async function updateEndDate(showName: Show["name"], endDate: Date | null) {
   console.log(`Fetching show ${showName} from DB..`);
-  const shows = await prisma.show.findMany({
-    where: {
-      name: showName,
-    },
-  });
-
-  if (shows.length === 0) {
-    throw new Error("EXISTING_SHOW_NOT_FOUND");
-  }
-
-  if (shows.length > 1) {
-    throw new Error(`MULTIPLE_SHOWS_FOUND: ${showName}`);
-  }
-
-  const show = shows[0];
+  const show = await getOnlyShowByName(showName);
 
   console.log(`Current end date: ${formatDate(show.ended)}`);
 

@@ -59,6 +59,7 @@ async function parseJSONResponse<T>(
   }
 }
 
+const NOT_FOUND_STATUS = 404;
 const RATE_LIMITED_STATUS = 429;
 const DEFAULT_MAX_RATE_LIMIT_RETRIES = 3;
 const DEFAULT_RATE_LIMIT_DELAY_MS = 5000;
@@ -103,6 +104,27 @@ export async function fetchJSONWithRateLimitRetry<T>(
       `Rate limited, waiting ${retryDelayMs}ms (retry ${retry + 1}/${maxRetries})`
     );
     await wait(retryDelayMs);
+  }
+}
+
+export async function fetchShowIfExists(
+  showId: Show["mazeId"],
+  options?: RateLimitRetryOptions
+): Promise<TVMazeShowResponse | null> {
+  try {
+    return await fetchJSONWithRateLimitRetry<TVMazeShowResponse>(
+      `${TV_GET_API_PREFIX}${showId}`,
+      options
+    );
+  } catch (error) {
+    if (
+      error instanceof TVMazeAPIError &&
+      error.statusCode === NOT_FOUND_STATUS
+    ) {
+      return null;
+    }
+
+    throw error;
   }
 }
 

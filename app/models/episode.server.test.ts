@@ -1,4 +1,5 @@
 import {
+  createMissingEpisodes,
   getConnectedEpisodeCount,
   getEpisodeByShowIdAndNumbers,
   getEpisodeCount,
@@ -701,5 +702,45 @@ describe("Episode Model", () => {
     }).catch((e) => e);
     expect(error).toBeInstanceOf(Response);
     expect(error.status).toBe(404);
+  });
+
+  describe("createMissingEpisodes", () => {
+    const newEpisode = {
+      mazeId: "2",
+      name: "Test Episode 2",
+      season: 1,
+      number: 2,
+      airDate: new Date(),
+      runtime: 30,
+      imageUrl: null,
+      summary: "",
+    };
+
+    it("creates only the episodes that do not exist yet", async () => {
+      prisma.episode.findMany.mockResolvedValue([EPISODE]);
+      prisma.episode.createMany.mockResolvedValue({ count: 1 });
+
+      const count = await createMissingEpisodes("showId", [
+        { ...newEpisode, mazeId: EPISODE.mazeId },
+        newEpisode,
+      ]);
+
+      expect(count).toBe(1);
+      expect(prisma.episode.createMany).toHaveBeenCalledTimes(1);
+      expect(prisma.episode.createMany).toHaveBeenCalledWith({
+        data: [{ ...newEpisode, showId: "showId" }],
+      });
+    });
+
+    it("does not write when nothing is missing", async () => {
+      prisma.episode.findMany.mockResolvedValue([EPISODE]);
+
+      const count = await createMissingEpisodes("showId", [
+        { ...newEpisode, mazeId: EPISODE.mazeId },
+      ]);
+
+      expect(count).toBe(0);
+      expect(prisma.episode.createMany).not.toHaveBeenCalled();
+    });
   });
 });
