@@ -46,6 +46,13 @@ jobs:
       - name: ⚡ Run vitest
         run: vp test --run
 
+      - name: 🔀 Run unit tests in shuffled file order
+        run: |
+          echo "Reproduce with: vp test --run --project unit --sequence.shuffle.files --sequence.seed=$SEED"
+          vp test --run --project unit --sequence.shuffle.files --sequence.seed="$SEED"
+        env:
+          SEED: ${{ github.run_id }}
+
       - name: ⬆️ Upload screenshot test failures
         uses: actions/upload-artifact@v7.0.2
         if: failure()
