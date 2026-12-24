@@ -721,7 +721,7 @@ describe("Show Model", () => {
         ],
       },
     });
-    vi.mocked(prisma.show.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.show.findUnique).mockResolvedValue(null);
 
     await addShow("userId", "maze1");
     expect(prisma.show.create).toHaveBeenCalledOnce();
@@ -754,7 +754,7 @@ describe("Show Model", () => {
       image: null,
       summary: null,
     });
-    vi.mocked(prisma.show.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.show.findUnique).mockResolvedValue(null);
     vi.mocked(prisma.show.create).mockRejectedValue(new Error("WRITE_FAILED"));
 
     await expect(addShow("userId", "maze1")).rejects.toThrow("WRITE_FAILED");
@@ -774,7 +774,7 @@ describe("Show Model", () => {
       image: null,
       summary: null,
     });
-    vi.mocked(prisma.show.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.show.findUnique).mockResolvedValue(null);
     vi.mocked(prisma.show.create).mockResolvedValue({
       ...SHOW,
       premiered: null,
@@ -791,7 +791,7 @@ describe("Show Model", () => {
   });
 
   it("addShow should only connect show to user if already in database", async () => {
-    vi.mocked(prisma.show.findFirst).mockResolvedValue(SHOW);
+    vi.mocked(prisma.show.findUnique).mockResolvedValue(SHOW);
     vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue(null);
 
     await addShow("userId", SHOW.mazeId);
@@ -804,7 +804,7 @@ describe("Show Model", () => {
   });
 
   it("addShow should not do anything if already connected", async () => {
-    vi.mocked(prisma.show.findFirst).mockResolvedValue(SHOW);
+    vi.mocked(prisma.show.findUnique).mockResolvedValue(SHOW);
     vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue({
       id: "1",
       createdAt: new Date(),
@@ -841,12 +841,12 @@ describe("Show Model", () => {
     });
 
     it("connects the user to the show the other request created", async () => {
-      vi.mocked(prisma.show.findFirst)
+      vi.mocked(prisma.show.findUnique)
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(SHOW);
       vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue(null);
 
-      await expect(addShow("userId", "maze1")).resolves.toEqual({});
+      await expect(addShow("userId", "maze1")).resolves.toBeUndefined();
       expect(prisma.showOnUser.create).toHaveBeenCalledWith({
         data: {
           showId: SHOW.id,
@@ -856,7 +856,7 @@ describe("Show Model", () => {
     });
 
     it("succeeds when the same user connected the show concurrently", async () => {
-      vi.mocked(prisma.show.findFirst)
+      vi.mocked(prisma.show.findUnique)
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(SHOW);
       vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue(null);
@@ -864,11 +864,11 @@ describe("Show Model", () => {
         uniqueConstraintError
       );
 
-      await expect(addShow("userId", "maze1")).resolves.toEqual({});
+      await expect(addShow("userId", "maze1")).resolves.toBeUndefined();
     });
 
     it("rethrows when the conflicting show cannot be found", async () => {
-      vi.mocked(prisma.show.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.show.findUnique).mockResolvedValue(null);
 
       await expect(addShow("userId", "maze1")).rejects.toBe(
         uniqueConstraintError
@@ -877,7 +877,7 @@ describe("Show Model", () => {
   });
 
   it("addShow should rethrow connection errors other than a duplicate", async () => {
-    vi.mocked(prisma.show.findFirst).mockResolvedValue(SHOW);
+    vi.mocked(prisma.show.findUnique).mockResolvedValue(SHOW);
     vi.mocked(prisma.showOnUser.findFirst).mockResolvedValue(null);
     vi.mocked(prisma.showOnUser.create).mockRejectedValue(new Error("DB_DOWN"));
 

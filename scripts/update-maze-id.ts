@@ -2,7 +2,7 @@ import { prisma } from "../app/db.server";
 
 async function updateMazeId(oldMazeId: string, updatedMazeId: string) {
   console.log(`Looking for episode with mazeId ${oldMazeId}...`);
-  const episode = await prisma.episode.findFirst({
+  const episode = await prisma.episode.findUnique({
     where: {
       mazeId: oldMazeId,
     },
@@ -15,7 +15,7 @@ async function updateMazeId(oldMazeId: string, updatedMazeId: string) {
   console.log(
     `Checking if an episode with mazeId ${updatedMazeId} already exists...`
   );
-  const existingEpisode = await prisma.episode.findFirst({
+  const existingEpisode = await prisma.episode.findUnique({
     where: {
       mazeId: updatedMazeId,
     },

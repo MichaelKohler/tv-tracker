@@ -61,19 +61,6 @@ export function validateEmail(email: unknown): email is string {
   return typeof email === "string" && email.length > 3 && email.includes("@");
 }
 
-export function validatePassword(password: unknown): password is string {
-  if (typeof password !== "string") {
-    return false;
-  }
-
-  // Password must be at least 8 characters long
-  if (password.length < 8) {
-    return false;
-  }
-
-  return true;
-}
-
 export function getPasswordValidationError(password: unknown): string | null {
   if (typeof password !== "string") {
     return "Password is required";
@@ -91,11 +78,7 @@ export function getPasswordValidationError(password: unknown): string | null {
 }
 
 export function padNumber(number: number) {
-  if (number < 10) {
-    return `0${number}`;
-  }
-
-  return `${number}`;
+  return `${number}`.padStart(2, "0");
 }
 
 /**

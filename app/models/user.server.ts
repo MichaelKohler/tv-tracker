@@ -1,12 +1,7 @@
 import { compare, hash } from "bcrypt";
 import { createHash, randomUUID } from "crypto";
 
-import type {
-  Invite,
-  Password,
-  Prisma,
-  User,
-} from "../generated/prisma/client";
+import type { Invite, Prisma, User } from "../generated/prisma/client";
 
 import {
   type NewSession,
@@ -229,10 +224,7 @@ export async function removePassword(
   });
 }
 
-export async function verifyLogin(
-  email: User["email"],
-  password: Password["hash"]
-) {
+export async function verifyLogin(email: User["email"], password: string) {
   if (!password || password.length === 0) {
     return null;
   }

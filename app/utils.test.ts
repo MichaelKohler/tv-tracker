@@ -7,7 +7,6 @@ import {
   sanitizeInput,
   validateAndSanitizeEmail,
   validateEmail,
-  validatePassword,
 } from "./utils";
 
 describe("Utility Functions", () => {
@@ -71,24 +70,6 @@ describe("Utility Functions", () => {
     });
   });
 
-  describe("validatePassword", () => {
-    it("returns false for invalid passwords", () => {
-      expect(validatePassword(undefined)).equal(false);
-      expect(validatePassword(null)).equal(false);
-      expect(validatePassword("")).equal(false);
-      expect(validatePassword("short")).equal(false);
-      expect(validatePassword("1234567")).equal(false); // 7 characters
-    });
-
-    it("returns true for valid passwords", () => {
-      expect(validatePassword("12345678")).equal(true); // 8 characters
-      expect(validatePassword("simplepassword")).equal(true);
-      expect(validatePassword("password123")).equal(true);
-      expect(validatePassword("UPPERCASE")).equal(true);
-      expect(validatePassword("special!@#$")).equal(true);
-    });
-  });
-
   describe("getPasswordValidationError", () => {
     it("returns correct error messages", () => {
       expect(getPasswordValidationError(undefined)).equal(
@@ -108,6 +89,8 @@ describe("Utility Functions", () => {
       expect(getPasswordValidationError("12345678")).equal(null);
       expect(getPasswordValidationError("simplepassword")).equal(null);
       expect(getPasswordValidationError("password123")).equal(null);
+      expect(getPasswordValidationError("UPPERCASE")).equal(null);
+      expect(getPasswordValidationError("special!@#$")).equal(null);
     });
   });
 
