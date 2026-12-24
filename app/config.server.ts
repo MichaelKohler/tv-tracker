@@ -70,3 +70,7 @@ export const getRelyingPartyConfig = (
 
   return { name, id, origin };
 };
+
+export const getSentryEnvironment = (
+  env: NodeJS.ProcessEnv = process.env
+): string => env.SENTRY_ENVIRONMENT || env.NODE_ENV || "development";

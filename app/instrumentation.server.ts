@@ -1,10 +1,12 @@
 import * as Sentry from "@sentry/react-router";
 
+import { SENTRY_DSN, SENTRY_TRACES_SAMPLE_RATE } from "./sentry-config";
+import { getSentryEnvironment } from "./config.server";
 import { resetTokenScrubbingIntegration } from "./sentry-scrubbing";
 
 Sentry.init({
-  dsn: "https://98ad87a579a9e49c9c38b1207b520ff2@o4507469276512256.ingest.de.sentry.io/4507469276905552",
-  environment: process.env.SENTRY_ENVIRONMENT,
-  tracesSampleRate: 1,
+  dsn: SENTRY_DSN,
+  environment: getSentryEnvironment(),
+  tracesSampleRate: SENTRY_TRACES_SAMPLE_RATE,
   integrations: [Sentry.prismaIntegration(), resetTokenScrubbingIntegration()],
 });
