@@ -65,15 +65,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   logInfo("Account page accessed", {});
   const webhookUrl = url.origin + "/plex/" + user.plexToken;
 
-  const features = {
-    passwordChange: await evaluateBoolean(FLAGS.PASSWORD_CHANGE, user.id),
-    passkeyRegistration: await evaluateBoolean(
-      FLAGS.PASSKEY_REGISTRATION,
-      user.id
-    ),
-    deleteAccount: await evaluateBoolean(FLAGS.DELETE_ACCOUNT, user.id),
-    plex: await evaluateBoolean(FLAGS.PLEX, user.id),
-  };
+  const [passwordChange, passkeyRegistration, deleteAccount, plex] =
+    await Promise.all([
+      evaluateBoolean(FLAGS.PASSWORD_CHANGE, user.id),
+      evaluateBoolean(FLAGS.PASSKEY_REGISTRATION, user.id),
+      evaluateBoolean(FLAGS.DELETE_ACCOUNT, user.id),
+      evaluateBoolean(FLAGS.PLEX, user.id),
+    ]);
+  const features = { passwordChange, passkeyRegistration, deleteAccount, plex };
 
   const passkeys = await getPasskeysByUserId(user.id);
 
