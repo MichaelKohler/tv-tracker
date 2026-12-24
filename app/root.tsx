@@ -59,7 +59,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     statsRoute,
     archiveEnabled,
   ] = await Promise.all([
-    evaluateBoolean(FLAGS.MAINTENANCE_MODE, userId),
+    evaluateBoolean(FLAGS.MAINTENANCE_MODE_DISABLED, userId),
     evaluateBoolean(FLAGS.UPCOMING_ROUTE, userId),
     evaluateBoolean(FLAGS.RECENTLY_WATCHED_ROUTE, userId),
     evaluateBoolean(FLAGS.STATS_ROUTE, userId),
