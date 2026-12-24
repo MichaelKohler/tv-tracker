@@ -1014,6 +1014,36 @@ describe("Account Route", () => {
       expect(evaluateBoolean).toHaveBeenCalledWith("plex", "123");
     });
 
+    it.each([
+      ["password-change", "passwordChange"],
+      ["passkey-registration", "passkeyRegistration"],
+      ["delete-account", "deleteAccount"],
+      ["plex", "plex"],
+    ])(
+      "should map the %s flag to the %s feature",
+      async (enabledFlag, feature) => {
+        vi.mocked(evaluateBoolean).mockImplementation((flag) =>
+          Promise.resolve(flag === enabledFlag)
+        );
+
+        const { features } = await loader({
+          request: new Request("http://localhost:8080/account"),
+          context: new RouterContextProvider(),
+          url: new URL("http://localhost"),
+          pattern: "",
+          params: {},
+        });
+
+        expect(features).toEqual({
+          passwordChange: false,
+          passkeyRegistration: false,
+          deleteAccount: false,
+          plex: false,
+          [feature]: true,
+        });
+      }
+    );
+
     it("should throw if there is no user and no token", async () => {
       vi.mocked(requireUser).mockRejectedValue(new Error("NO_USER"));
 

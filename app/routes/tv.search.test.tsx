@@ -166,6 +166,32 @@ describe("TV Show Search Route", () => {
     expect(result.shows.length).toBe(0);
   });
 
+  it.each([
+    ["search", "search"],
+    ["add-show", "addShow"],
+  ])(
+    "loader should map the %s flag to the %s feature",
+    async (enabledFlag, feature) => {
+      vi.mocked(evaluateBoolean).mockImplementation((flag) =>
+        Promise.resolve(flag === enabledFlag)
+      );
+
+      const { features } = await loader({
+        request: new Request("http://localhost:8080/tv/search"),
+        context: new RouterContextProvider(),
+        url: new URL("http://localhost"),
+        pattern: "",
+        params: {},
+      });
+
+      expect(features).toEqual({
+        search: false,
+        addShow: false,
+        [feature]: true,
+      });
+    }
+  );
+
   it("loader should search shows with query", async () => {
     vi.mocked(evaluateBoolean).mockResolvedValue(true);
     await loader({

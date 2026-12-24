@@ -20,10 +20,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   logInfo("TV search loader accessed", {});
 
-  const features = {
-    search: await evaluateBoolean(FLAGS.SEARCH, userId),
-    addShow: await evaluateBoolean(FLAGS.ADD_SHOW, userId),
-  };
+  const [searchEnabled, addShowEnabled] = await Promise.all([
+    evaluateBoolean(FLAGS.SEARCH, userId),
+    evaluateBoolean(FLAGS.ADD_SHOW, userId),
+  ]);
+  const features = { search: searchEnabled, addShow: addShowEnabled };
 
   if (!features.search) {
     return { shows: [], features };
