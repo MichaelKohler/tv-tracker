@@ -24,8 +24,6 @@ model User {
 
   shows     ShowOnUser[]
   episodes  EpisodeOnUser[]
-
-  @@index([plexToken])
 }
 
 model Password {
@@ -78,8 +76,6 @@ model Show {
 
   users        ShowOnUser[]
   userEpisode  EpisodeOnUser[]
-
-  @@index([mazeId])
 }
 
 model ShowOnUser {
@@ -120,7 +116,6 @@ model Episode {
   users     EpisodeOnUser[]
 
   @@index([showId])
-  @@index([imageUrl])
 }
 
 model EpisodeOnUser {
@@ -139,10 +134,7 @@ model EpisodeOnUser {
   user       User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   userId     String
 
-  @@index([userId])
   @@index([userId, ignored])
-  @@index([episodeId, showId])
-  @@index([episodeId])
   @@index([showId])
   @@unique([episodeId, showId, userId])
 }
@@ -168,7 +160,6 @@ model Passkey {
   updatedAt     DateTime @updatedAt
 
   @@index([userId])
-  @@index([credentialId])
 }
 
 model UsedPasskeyChallenge {
