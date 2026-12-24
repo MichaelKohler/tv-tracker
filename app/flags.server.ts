@@ -1,5 +1,7 @@
 import type { AuthenticationStrategy, FliptClient } from "@flipt-io/flipt";
 
+import { logError } from "./logger.server";
+
 class BasicAuthenticationStrategy implements AuthenticationStrategy {
   private clientToken: string;
 
@@ -31,8 +33,7 @@ async function getFliptClient(): Promise<FliptClient> {
 }
 
 export const FLAGS = {
-  // Maintenance mode is inverted, as by default we set all feature flags to true
-  MAINTENANCE_MODE: "maintenance-mode-disabled",
+  MAINTENANCE_MODE_DISABLED: "maintenance-mode-disabled",
   SIGNUP_DISABLED: "signup-disabled",
   FETCH_FROM_SOURCE: "fetch-from-source",
   SEARCH: "search",
@@ -46,10 +47,12 @@ export const FLAGS = {
   STATS_ROUTE: "stats",
   MARK_ALL_AS_WATCHED: "mark-all-as-watched",
   ARCHIVE: "ignore-unwatched-on-overview",
-};
+} as const;
 
-export const DEFAULT_FLAG_VALUES: Record<string, boolean> = {
-  [FLAGS.MAINTENANCE_MODE]: true,
+export type Flag = (typeof FLAGS)[keyof typeof FLAGS];
+
+export const DEFAULT_FLAG_VALUES: Record<Flag, boolean> = {
+  [FLAGS.MAINTENANCE_MODE_DISABLED]: true,
   [FLAGS.SIGNUP_DISABLED]: true,
   [FLAGS.FETCH_FROM_SOURCE]: false,
   [FLAGS.SEARCH]: false,
@@ -57,6 +60,7 @@ export const DEFAULT_FLAG_VALUES: Record<string, boolean> = {
   [FLAGS.PASSWORD_CHANGE]: false,
   [FLAGS.DELETE_ACCOUNT]: false,
   [FLAGS.PLEX]: false,
+  [FLAGS.PASSKEY_REGISTRATION]: false,
   [FLAGS.UPCOMING_ROUTE]: false,
   [FLAGS.RECENTLY_WATCHED_ROUTE]: false,
   [FLAGS.STATS_ROUTE]: false,
@@ -64,12 +68,20 @@ export const DEFAULT_FLAG_VALUES: Record<string, boolean> = {
   [FLAGS.ARCHIVE]: false,
 };
 
+function isFliptDisabled(): boolean {
+  return process.env.FLIPT_ENVIRONMENT === "";
+}
+
+function getValueWithoutFlipt(flag: Flag): boolean {
+  return flag !== FLAGS.SIGNUP_DISABLED;
+}
+
 export async function evaluateVariant(
   flag: string,
   userId: string | undefined
-) {
-  if (process.env.FLIPT_ENVIRONMENT === "") {
-    return true;
+): Promise<string | null> {
+  if (isFliptDisabled()) {
+    return null;
   }
 
   try {
@@ -82,23 +94,21 @@ export async function evaluateVariant(
       context: {},
     });
 
-    return variantEvaluationResponse;
+    return variantEvaluationResponse?.match
+      ? variantEvaluationResponse.variantKey
+      : null;
   } catch (error) {
-    console.error(`Failed to evaluate variant flag ${flag}:`, error);
+    logError("Failed to evaluate variant flag", { flag }, error);
     return null;
   }
 }
 
 export async function evaluateBoolean(
-  flag: string,
+  flag: Flag,
   userId: string | undefined
-) {
-  if (process.env.FLIPT_ENVIRONMENT === "") {
-    if (flag === FLAGS.SIGNUP_DISABLED) {
-      return false;
-    }
-
-    return true;
+): Promise<boolean> {
+  if (isFliptDisabled()) {
+    return getValueWithoutFlipt(flag);
   }
 
   try {
@@ -115,15 +125,21 @@ export async function evaluateBoolean(
       return booleanEvaluationResponse.enabled;
     }
 
-    console.warn(`Flipt returned null for flag ${flag}, using default`);
-    return DEFAULT_FLAG_VALUES[flag] ?? false;
+    logError("Flipt returned no result for boolean flag, using default", {
+      flag,
+    });
+    return DEFAULT_FLAG_VALUES[flag];
   } catch (error) {
-    console.error(`Failed to evaluate boolean flag ${flag}:`, error);
-    return DEFAULT_FLAG_VALUES[flag] ?? false;
+    logError("Failed to evaluate boolean flag, using default", { flag }, error);
+    return DEFAULT_FLAG_VALUES[flag];
   }
 }
 
-export async function evaluateBooleanFromScripts(flag: string) {
+export async function evaluateBooleanFromScripts(flag: Flag): Promise<boolean> {
+  if (isFliptDisabled()) {
+    return getValueWithoutFlipt(flag);
+  }
+
   let booleanEvaluationResponse;
 
   try {
@@ -136,9 +152,10 @@ export async function evaluateBooleanFromScripts(flag: string) {
       context: {},
     });
   } catch (error) {
-    const message = `Failed to evaluate boolean flag ${flag} from scripts`;
-    console.error(`${message}:`, error);
-    throw new Error(message, { cause: error });
+    logError("Failed to evaluate boolean flag from scripts", { flag }, error);
+    throw new Error(`Failed to evaluate boolean flag ${flag} from scripts`, {
+      cause: error,
+    });
   }
 
   if (!booleanEvaluationResponse) {

@@ -87,7 +87,7 @@ describe("root loader", () => {
     await callLoader();
 
     expect(evaluateBoolean).toHaveBeenCalledWith(
-      FLAGS.MAINTENANCE_MODE,
+      FLAGS.MAINTENANCE_MODE_DISABLED,
       user.id
     );
     expect(evaluateBoolean).toHaveBeenCalledWith(FLAGS.STATS_ROUTE, user.id);

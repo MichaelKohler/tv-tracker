@@ -60,7 +60,7 @@ Create `.env` file from `.env.example`:
 - `SESSION_SECRET`: Session encryption key (required)
 - `RP_NAME`, `RP_ID`, `RP_ORIGIN`: Passkey relying party, also used as the origin of links in emails. Read them only through `getRelyingPartyConfig()` in `app/config.server.ts`. Outside production they default to `localhost` and `http://localhost:5173`; in production `RP_ID` and `RP_ORIGIN` are required. `entry.server.tsx` validates them when the server starts: `RP_ORIGIN` must be a bare origin, using https unless it is localhost, and `RP_ID` must be its hostname or a parent domain of it
 - SMTP settings (optional, for email features)
-- Feature flags: Handled through flipt.io, using the `flags.ts` file. The environment is set in the `FLIPT_ENVIRONMENT` variable. An empty string means everything is enabled.
+- Feature flags: Handled through flipt.io, using the `app/flags.server.ts` file. The environment is set in the `FLIPT_ENVIRONMENT` variable. An empty string means everything is enabled.
 
 Never override an already existing `.env` file.
 
@@ -93,15 +93,24 @@ const shouldFetchFromSource = await evaluateBooleanFromScripts(
 const variant = await evaluateVariant("experimental-feature", userId);
 ```
 
+`evaluateVariant` returns the key of the matching variant, or `null` when no variant matches, flipt.io is unreachable or `FLIPT_ENVIRONMENT` is empty. Treat `null` as the control group.
+
+#### Flag Names
+
+Boolean flags must be listed in `FLAGS`, and the `Flag` type makes TypeScript require a default for each one in `DEFAULT_FLAG_VALUES`. Add new flags to `app/__mocks__/flags.server.ts` too. The values in `FLAGS` are the keys configured in flipt.io, so changing one needs the same change there first. Two of them are easy to misread:
+
+- `MAINTENANCE_MODE_DISABLED` is inverted, because an empty `FLIPT_ENVIRONMENT` turns flags on: `true` means the app is available
+- `ARCHIVE` uses the key `ignore-unwatched-on-overview`, from before the archive had its own page
+
 #### Default Fallback Values
 
 When flipt.io is unreachable, flags fall back to safe defaults defined in `DEFAULT_FLAG_VALUES`:
 
 - Most features default to `false` (disabled) for safety
-- `MAINTENANCE_MODE` defaults to `true` (app available)
+- `MAINTENANCE_MODE_DISABLED` defaults to `true` (app available)
 - `SIGNUP_DISABLED` defaults to `true` (signup closed), so signup never opens just because flipt.io is unreachable
 
-Scripts don't use these defaults: `evaluateBooleanFromScripts` throws when flipt.io is unreachable or returns no result, so the job fails. A script whose flag is disabled skips its work and exits with code 0.
+Scripts also treat an empty `FLIPT_ENVIRONMENT` as everything enabled, without asking flipt.io. They don't use these defaults, though: `evaluateBooleanFromScripts` throws when flipt.io is unreachable or returns no result, so the job fails. A script whose flag is disabled skips its work and exits with code 0.
 
 ### Build Commands (Validated Working Order)
 

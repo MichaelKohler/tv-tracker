@@ -8,7 +8,7 @@ export const evaluateBooleanFromScripts =
   vi.fn<typeof flags.evaluateBooleanFromScripts>();
 
 export const FLAGS = {
-  MAINTENANCE_MODE: "maintenance-mode-disabled",
+  MAINTENANCE_MODE_DISABLED: "maintenance-mode-disabled",
   SIGNUP_DISABLED: "signup-disabled",
   FETCH_FROM_SOURCE: "fetch-from-source",
   SEARCH: "search",
@@ -22,4 +22,4 @@ export const FLAGS = {
   STATS_ROUTE: "stats",
   MARK_ALL_AS_WATCHED: "mark-all-as-watched",
   ARCHIVE: "ignore-unwatched-on-overview",
-};
+} as const satisfies typeof flags.FLAGS;
