@@ -120,7 +120,7 @@ vp check             # Format, lint, and TypeScript type checks
 vp test --run        # Vitest unit + browser tests (no watch mode)
 vp build             # Production build
 vp dev               # Development server with HMR
-vp run validate      # Runs: test, lint, format, and e2e tests in parallel
+vp run validate      # Runs in order, stopping at the first failure: vp check, vp test --run, E2E tests
 ```
 
 **Build Notes**:
