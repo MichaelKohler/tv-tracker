@@ -502,14 +502,13 @@ export async function getShowCount() {
 }
 
 export async function getConnectedShowCount() {
-  const distinctShows = await prisma.showOnUser.findMany({
-    distinct: ["showId"],
-    select: {
-      showId: true,
+  return prisma.show.count({
+    where: {
+      users: {
+        some: {},
+      },
     },
   });
-
-  return distinctShows.length;
 }
 
 export async function archiveShowOnUser({

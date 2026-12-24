@@ -531,27 +531,16 @@ describe("Show Model", () => {
   });
 
   it("getConnectedShowCount should return count", async () => {
-    const showOnUserData: ShowOnUser[] = [
-      {
-        id: "1",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        userId: "userId",
-        showId: "1",
-        archived: false,
-      },
-      {
-        id: "3",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        userId: "userId",
-        showId: "2",
-        archived: false,
-      },
-    ];
-    vi.mocked(prisma.showOnUser.findMany).mockResolvedValue(showOnUserData);
+    vi.mocked(prisma.show.count).mockResolvedValue(2);
     const count = await getConnectedShowCount();
     expect(count).toBe(2);
+    expect(prisma.show.count).toHaveBeenCalledWith({
+      where: {
+        users: {
+          some: {},
+        },
+      },
+    });
   });
 
   it("searchShows should return fetched shows", async () => {

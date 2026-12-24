@@ -198,23 +198,14 @@ describe("Episode Model", () => {
   });
 
   it("getConnectedEpisodeCount should return count", async () => {
-    prisma.episodeOnUser.findMany.mockResolvedValue([
-      {
-        id: "1",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        showId: "1",
-        userId: "1",
-        episodeId: "1",
-        ignored: false,
-      },
-    ]);
+    prisma.episode.count.mockResolvedValue(1);
     const count = await getConnectedEpisodeCount();
     expect(count).toBe(1);
-    expect(prisma.episodeOnUser.findMany).toHaveBeenCalledWith({
-      distinct: ["episodeId"],
-      select: {
-        episodeId: true,
+    expect(prisma.episode.count).toHaveBeenCalledWith({
+      where: {
+        users: {
+          some: {},
+        },
       },
     });
   });
@@ -384,34 +375,34 @@ describe("Episode Model", () => {
   });
 
   it("getTotalWatchTimeForUser should return total runtime", async () => {
-    const mockEpisodesOnUser = [
-      {
-        id: "1",
-        userId: "userId",
-        showId: "showId",
-        episodeId: "episode1",
-        ignored: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        episode: { runtime: 30 },
-      },
-      {
-        id: "2",
-        userId: "userId",
-        showId: "showId",
-        episodeId: "episode2",
-        ignored: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        episode: { runtime: 45 },
-      },
-    ];
-    vi.mocked(prisma.episodeOnUser.findMany).mockResolvedValue(
-      mockEpisodesOnUser
-    );
+    prisma.episode.aggregate.mockResolvedValue({
+      _sum: { runtime: 75 },
+    } as Awaited<ReturnType<typeof prisma.episode.aggregate>>);
 
     const totalTime = await getTotalWatchTimeForUser("userId");
     expect(totalTime).toBe(75);
+    expect(prisma.episode.aggregate).toHaveBeenCalledWith({
+      where: {
+        users: {
+          some: {
+            userId: "userId",
+            ignored: false,
+          },
+        },
+      },
+      _sum: {
+        runtime: true,
+      },
+    });
+  });
+
+  it("getTotalWatchTimeForUser should return 0 without watched episodes", async () => {
+    prisma.episode.aggregate.mockResolvedValue({
+      _sum: { runtime: null },
+    } as Awaited<ReturnType<typeof prisma.episode.aggregate>>);
+
+    const totalTime = await getTotalWatchTimeForUser("userId");
+    expect(totalTime).toBe(0);
   });
 
   it("getWatchedEpisodesCountForUser should return count", async () => {
