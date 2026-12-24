@@ -353,14 +353,13 @@ export async function getEpisodeCount() {
 }
 
 export async function getConnectedEpisodeCount() {
-  const distinctEpisodes = await prisma.episodeOnUser.findMany({
-    distinct: ["episodeId"],
-    select: {
-      episodeId: true,
+  return prisma.episode.count({
+    where: {
+      users: {
+        some: {},
+      },
     },
   });
-
-  return distinctEpisodes.length;
 }
 
 export async function getEpisodesWithMissingInfo() {
@@ -409,26 +408,21 @@ export async function getEpisodesWithMissingInfo() {
 }
 
 export async function getTotalWatchTimeForUser(userId: User["id"]) {
-  const watchedEpisodes = await prisma.episodeOnUser.findMany({
+  const { _sum } = await prisma.episode.aggregate({
     where: {
-      userId,
-      ignored: false,
-    },
-    select: {
-      episode: {
-        select: {
-          runtime: true,
+      users: {
+        some: {
+          userId,
+          ignored: false,
         },
       },
     },
+    _sum: {
+      runtime: true,
+    },
   });
 
-  return watchedEpisodes.reduce(
-    (total: number, episodeOnUser: (typeof watchedEpisodes)[number]) => {
-      return total + (episodeOnUser.episode.runtime || 0);
-    },
-    0
-  );
+  return _sum.runtime ?? 0;
 }
 
 export async function getWatchedEpisodesCountForUser(userId: User["id"]) {
