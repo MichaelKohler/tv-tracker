@@ -164,7 +164,7 @@ describe("Plex token route", () => {
     expect(getUserByPlexToken).not.toHaveBeenCalled();
   });
 
-  it("returns null for non-scrobble event", async () => {
+  it("returns empty object for non-scrobble event", async () => {
     const formData = new FormData();
     formData.append(
       "payload",
@@ -183,10 +183,10 @@ describe("Plex token route", () => {
     } as ActionFunctionArgs);
 
     expect(getUserByPlexToken).not.toHaveBeenCalled();
-    expect(response).toBeNull();
+    expect(response).toEqual({});
   });
 
-  it("returns null for missing token", async () => {
+  it("returns empty object for missing token", async () => {
     const formData = new FormData();
     formData.append("payload", JSON.stringify(createPlexPayload()));
 
@@ -202,7 +202,7 @@ describe("Plex token route", () => {
     } as ActionFunctionArgs);
 
     expect(getUserByPlexToken).not.toHaveBeenCalled();
-    expect(response).toBeNull();
+    expect(response).toEqual({});
   });
 
   it("returns empty object when user not found", async () => {
@@ -331,7 +331,7 @@ describe("Plex token route", () => {
     expect(response).toEqual({});
   });
 
-  it("returns null for payload missing Metadata", async () => {
+  it("returns empty object for payload missing Metadata", async () => {
     const formData = new FormData();
     formData.append("payload", JSON.stringify({ event: "media.scrobble" }));
 
@@ -347,7 +347,7 @@ describe("Plex token route", () => {
     } as ActionFunctionArgs);
 
     expect(getUserByPlexToken).not.toHaveBeenCalled();
-    expect(response).toBeNull();
+    expect(response).toEqual({});
   });
 
   it("returns empty object when marking as watched throws", async () => {

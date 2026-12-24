@@ -406,7 +406,7 @@ export function prepareShow(showResult: TVMazeShowResponse) {
 }
 
 async function findShowIdByMazeId(mazeId: Show["mazeId"]) {
-  return prisma.show.findFirst({
+  return prisma.show.findUnique({
     where: { mazeId },
     select: {
       id: true,
@@ -463,7 +463,7 @@ export async function addShow(userId: User["id"], showId: Show["mazeId"]) {
 
   if (alreadyExistingShow) {
     await connectShowToUser(userId, alreadyExistingShow.id);
-    return {};
+    return;
   }
 
   const showResult = await fetchShowWithEmbededEpisodes(showId);
@@ -495,8 +495,6 @@ export async function addShow(userId: User["id"], showId: Show["mazeId"]) {
   } catch (error) {
     await connectShowCreatedConcurrently(userId, showId, error);
   }
-
-  return {};
 }
 
 export async function getShowCount() {

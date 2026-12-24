@@ -42,7 +42,7 @@ async function updateEpisodes(showId: Show["mazeId"]) {
   );
   const { episodes } = prepareShow(showResult);
 
-  const existingShow = await prisma.show.findFirst({
+  const existingShow = await prisma.show.findUnique({
     where: {
       mazeId: showId,
     },

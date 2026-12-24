@@ -47,7 +47,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     !metadata ||
     parsedPayload.event !== "media.scrobble"
   ) {
-    return null;
+    return {};
   }
 
   const user = await getUserByPlexToken(token);
