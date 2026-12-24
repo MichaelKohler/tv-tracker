@@ -3,7 +3,7 @@ import { useLoaderData } from "react-router";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
 import { getUserId, requireUserId } from "../session.server";
-import UpcomingEpisodesList from "../components/upcoming-episodes-list";
+import WatchedEpisodesList from "../components/watched-episodes-list";
 import { formatMonthLabel } from "../months";
 import { getRecentlyWatchedEpisodes } from "../models/episode.server";
 import { logInfo } from "../logger.server";
@@ -84,7 +84,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   };
 };
 
-export default function TVUpcoming() {
+export default function TVRecent() {
   const { episodes, features } = useLoaderData<typeof loader>();
 
   if (!features.recentlyWatchedRoute) {
@@ -106,7 +106,7 @@ export default function TVUpcoming() {
         <p className="mt-9">There are no recently watched episodes.</p>
       )}
       {Object.keys(episodes).length > 0 && (
-        <UpcomingEpisodesList episodes={episodes} showStats />
+        <WatchedEpisodesList episodes={episodes} />
       )}
     </>
   );

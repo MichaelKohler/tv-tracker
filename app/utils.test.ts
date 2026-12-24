@@ -1,4 +1,5 @@
 import {
+  formatRuntime,
   getPasswordValidationError,
   padNumber,
   parsePasskeyCredential,
@@ -187,6 +188,19 @@ describe("Utility Functions", () => {
         status: "valid",
         credential: { id: "cred" },
       });
+    });
+  });
+
+  describe("formatRuntime", () => {
+    it.each([
+      [0, ""],
+      [1, "1 minute"],
+      [45, "45 minutes"],
+      [60, "1 hour"],
+      [61, "1 hour and 1 minute"],
+      [125, "2 hours and 5 minutes"],
+    ])("formats %i minutes as %j", (minutes, expected) => {
+      expect(formatRuntime(minutes)).toBe(expected);
     });
   });
 });

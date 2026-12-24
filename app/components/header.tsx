@@ -1,7 +1,27 @@
 import { Form, Link, useMatches } from "react-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { useIsLoggedIn } from "../utils";
+
+interface HeaderLinkProps {
+  to: string;
+  menuOpen: boolean;
+  children: ReactNode;
+}
+
+function HeaderLink({ to, menuOpen, children }: HeaderLinkProps) {
+  return (
+    <Link
+      to={to}
+      className={`text-white-700 flex ${
+        menuOpen ? "border-b py-12" : "px-8 py-2"
+      } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
+    >
+      {children}
+    </Link>
+  );
+}
 
 export default function Header({
   renderLoginButtons = true,
@@ -52,62 +72,32 @@ export default function Header({
         >
           {isLoggedIn && (
             <>
-              <Link
-                to="/tv"
-                className={`text-white-700 flex ${
-                  menuOpen ? "border-b py-12" : "px-8 py-2"
-                } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
-              >
+              <HeaderLink to="/tv" menuOpen={menuOpen}>
                 TV
-              </Link>
+              </HeaderLink>
               {features.upcomingRoute && (
-                <Link
-                  to="/tv/upcoming"
-                  className={`text-white-700 flex ${
-                    menuOpen ? "border-b py-12" : "px-8 py-2"
-                  } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
-                >
+                <HeaderLink to="/tv/upcoming" menuOpen={menuOpen}>
                   Upcoming
-                </Link>
+                </HeaderLink>
               )}
               {features.recentlyWatchedRoute && (
-                <Link
-                  to="/tv/recent"
-                  className={`text-white-700 flex ${
-                    menuOpen ? "border-b py-12" : "px-8 py-2"
-                  } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
-                >
+                <HeaderLink to="/tv/recent" menuOpen={menuOpen}>
                   Recently watched
-                </Link>
+                </HeaderLink>
               )}
               {features.archive && (
-                <Link
-                  to="/tv/archive"
-                  className={`text-white-700 flex ${
-                    menuOpen ? "border-b py-12" : "px-8 py-2"
-                  } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
-                >
+                <HeaderLink to="/tv/archive" menuOpen={menuOpen}>
                   Archive
-                </Link>
+                </HeaderLink>
               )}
               {features.statsRoute && (
-                <Link
-                  to="/tv/stats"
-                  className={`text-white-700 flex ${
-                    menuOpen ? "border-b py-12" : "px-8 py-2"
-                  } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
-                >
+                <HeaderLink to="/tv/stats" menuOpen={menuOpen}>
                   Stats
-                </Link>
+                </HeaderLink>
               )}
-              <Link
-                to="/account"
-                className={`text-white-700 flex ${
-                  menuOpen ? "border-b py-12" : "px-8 py-2"
-                } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
-              >
+              <HeaderLink to="/account" menuOpen={menuOpen}>
                 Account
-              </Link>
+              </HeaderLink>
             </>
           )}
         </nav>

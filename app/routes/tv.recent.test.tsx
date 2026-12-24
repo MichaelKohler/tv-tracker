@@ -28,8 +28,8 @@ vi.mock("../session.server", async () => ({
   requireUserId: vi.fn<() => Promise<string>>().mockResolvedValue("123"),
 }));
 
-vi.mock("../components/upcoming-episodes-list", async () => ({
-  ...(await vi.importActual("../components/upcoming-episodes-list")),
+vi.mock("../components/watched-episodes-list", async () => ({
+  ...(await vi.importActual("../components/watched-episodes-list")),
   default: ({
     episodes,
   }: {

@@ -5,13 +5,15 @@ import type { Episode, Show } from "../generated/prisma/browser";
 import { EPISODE_FALLBACK_IMG_PATH } from "../constants";
 import { padNumber } from "../utils";
 
+export type EpisodeWithShow = Pick<
+  Episode,
+  "id" | "name" | "season" | "number" | "airDate" | "runtime" | "imageUrl"
+> & {
+  show: Pick<Show, "id" | "name" | "imageUrl">;
+};
+
 interface Props {
-  episode: Pick<
-    Episode,
-    "id" | "name" | "season" | "number" | "airDate" | "runtime" | "imageUrl"
-  > & {
-    show: Pick<Show, "id" | "name" | "imageUrl">;
-  };
+  episode: EpisodeWithShow;
 }
 
 export default function EpisodeCard({ episode }: Props) {

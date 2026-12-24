@@ -141,3 +141,20 @@ export function parsePasskeyCredential(
     return { status: "invalid" };
   }
 }
+
+export function formatRuntime(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  const hourText =
+    hours > 0 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "";
+  const minuteText =
+    remainingMinutes > 0
+      ? `${remainingMinutes} ${remainingMinutes === 1 ? "minute" : "minutes"}`
+      : "";
+
+  if (hourText && minuteText) {
+    return `${hourText} and ${minuteText}`;
+  }
+  return hourText || minuteText;
+}

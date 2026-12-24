@@ -1,6 +1,7 @@
 import { Form, useNavigation } from "react-router";
 
 import type { Episode, Show } from "../generated/prisma/browser";
+import InlineSpinner from "./inline-spinner";
 
 interface Props {
   show: Pick<
@@ -27,16 +28,6 @@ interface Props {
     archive: boolean;
   };
   now: Date;
-}
-
-function InlineSpinner() {
-  return (
-    <output
-      className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-t-current border-gray-300/50"
-      aria-label="Loading"
-      data-testid="spinner"
-    />
-  );
 }
 
 export default function ShowHeader({

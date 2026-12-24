@@ -69,13 +69,58 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   };
 };
 
+const errorAlerts = {
+  MARKING_EPISODE_FAILED: {
+    title: "Marking episode as watched failed",
+    message:
+      "There was an error while marking the episode as watched. Please try again. Sorry for the inconvenience!",
+  },
+  MARKING_EPISODE_UNWATCHED_FAILED: {
+    title: "Marking episode as unwatched failed",
+    message:
+      "There was an error while marking the episode as unwatched. Please try again. Sorry for the inconvenience!",
+  },
+  MARKING_ALL_EPISODES_FAILED: {
+    title: "Marking all as watched failed",
+    message:
+      "There was an error while marking all episodes as watched. Please try again as required. Sorry for the inconvenience!",
+  },
+  MARKING_EPISODE_IGNORED_FAILED: {
+    title: "Ignoring episode failed",
+    message:
+      "There was an error while ignoring the episode. Please try again. Sorry for the inconvenience!",
+  },
+  MARKING_EPISODE_UNIGNORED_FAILED: {
+    title: "Unignoring episode failed",
+    message:
+      "There was an error while unignoring the episode. Please try again. Sorry for the inconvenience!",
+  },
+  REMOVE_SHOW_FAILED: {
+    title: "Removing show failed",
+    message:
+      "There was an error while removing the show. Please try again. Sorry for the inconvenience!",
+  },
+  ARCHIVE_SHOW_FAILED: {
+    title: "Archiving show failed",
+    message:
+      "There was an error while archiving the show. Please try again. Sorry for the inconvenience!",
+  },
+  UNARCHIVE_SHOW_FAILED: {
+    title: "Unarchiving show failed",
+    message:
+      "There was an error while unarchiving the show. Please try again. Sorry for the inconvenience!",
+  },
+};
+
+type ErrorCode = keyof typeof errorAlerts;
+
 interface IntentHandler {
   handler: (params: {
     userId: string;
     showId: string;
     episodeId: string;
   }) => Promise<void | Response>;
-  errorCode: string;
+  errorCode: ErrorCode;
 }
 
 const intentHandlers: Record<string, IntentHandler> = {
@@ -178,8 +223,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export default function TVShow() {
   const { show, watchedEpisodes, ignoredEpisodes, features, now } =
     useLoaderData<typeof loader>();
-  const actionData = useActionData();
-  const error = actionData?.error;
+  const actionData = useActionData<{ error: ErrorCode | "" }>();
+  const errorAlert = actionData?.error ? errorAlerts[actionData.error] : null;
 
   if (!show) {
     return null;
@@ -195,75 +240,9 @@ export default function TVShow() {
         now={now}
       />
 
-      {error && error === "MARKING_EPISODE_FAILED" && (
+      {errorAlert && (
         <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Marking episode as watched failed"
-            message="There was an error while marking the episode as watched. Please try again. Sorry for the inconvenience!"
-          />
-        </div>
-      )}
-
-      {error && error === "MARKING_EPISODE_UNWATCHED_FAILED" && (
-        <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Marking episode as unwatched failed"
-            message="There was an error while marking the episode as unwatched. Please try again. Sorry for the inconvenience!"
-          />
-        </div>
-      )}
-
-      {error && error === "MARKING_ALL_EPISODES_FAILED" && (
-        <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Marking all as watched failed"
-            message="There was an error while marking all episodes as watched. Please try again as required. Sorry for the inconvenience!"
-          />
-        </div>
-      )}
-
-      {error && error === "MARKING_EPISODE_IGNORED_FAILED" && (
-        <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Ignoring episode failed"
-            message="There was an error while ignoring the episode. Please try again. Sorry for the inconvenience!"
-          />
-        </div>
-      )}
-
-      {error && error === "MARKING_EPISODE_UNIGNORED_FAILED" && (
-        <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Unignoring episode failed"
-            message="There was an error while unignoring the episode. Please try again. Sorry for the inconvenience!"
-          />
-        </div>
-      )}
-
-      {error && error === "REMOVE_SHOW_FAILED" && (
-        <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Removing show failed"
-            message="There was an error while removing the show. Please try again. Sorry for the inconvenience!"
-          />
-        </div>
-      )}
-
-      {error && error === "ARCHIVE_SHOW_FAILED" && (
-        <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Archiving show failed"
-            message="There was an error while archiving the show. Please try again. Sorry for the inconvenience!"
-          />
-        </div>
-      )}
-
-      {error && error === "UNARCHIVE_SHOW_FAILED" && (
-        <div className="mb-8 mt-2">
-          <ErrorAlert
-            title="Unarchiving show failed"
-            message="There was an error while unarchiving the show. Please try again. Sorry for the inconvenience!"
-          />
+          <ErrorAlert title={errorAlert.title} message={errorAlert.message} />
         </div>
       )}
 
