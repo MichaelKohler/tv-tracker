@@ -1,10 +1,15 @@
 import type { Episode, Show } from "../app/generated/prisma/client";
 
 import { FLAGS, evaluateBooleanFromScripts } from "../app/flags.server";
+import {
+  fetchJSONWithRateLimitRetry,
+  fetchShowWithEmbededEpisodes,
+} from "../app/models/maze.server";
 import { type TVMazeEpisodeResponse } from "../app/types/tvmaze";
 import { TV_EPISODE_API_PREFIX } from "../app/constants";
-import { fetchShowWithEmbededEpisodes } from "../app/models/maze.server";
+import { getOnlyShowByName } from "../app/models/show.server";
 import { htmlToPlainText } from "../app/models/html-entities.server";
+import { parseWholeNumber } from "../app/models/script-input.server";
 import { prisma } from "../app/db.server";
 
 async function updateEpisode(
@@ -17,19 +22,11 @@ async function updateEpisode(
   );
   if (!fetchFromSource) {
     console.log("Feature flag for fetching from source is disabled, skipping");
-    process.exit(1);
+    return;
   }
 
   console.log(`Fetching show ${showName} from DB..`);
-  const show = await prisma.show.findFirst({
-    where: {
-      name: showName,
-    },
-  });
-
-  if (!show) {
-    throw new Error("EXISTING_SHOW_NOT_FOUND");
-  }
+  const show = await getOnlyShowByName(showName);
 
   console.log(`Fetching episode (${season}, ${number}) from DB..`);
   const episode = await prisma.episode.findFirst({
@@ -85,8 +82,10 @@ async function updateEpisode(
   }
 
   console.log(`Fetching latest episode info from maze ${episode.mazeId}`);
-  const response = await fetch(`${TV_EPISODE_API_PREFIX}${episode.mazeId}`);
-  const episodeResult = await response.json();
+  const episodeResult =
+    await fetchJSONWithRateLimitRetry<TVMazeEpisodeResponse | null>(
+      `${TV_EPISODE_API_PREFIX}${episode.mazeId}`
+    );
 
   if (!episodeResult) {
     throw new Error("EPISODE_NOT_FOUND");
@@ -132,8 +131,16 @@ if (!TV_EPISODE_NUMBER) {
   process.exit(1);
 }
 
-const season = parseInt(TV_EPISODE_SEASON, 10);
-const number = parseInt(TV_EPISODE_NUMBER, 10);
+let season: number;
+let number: number;
+
+try {
+  season = parseWholeNumber("TV_EPISODE_SEASON", TV_EPISODE_SEASON, 1);
+  number = parseWholeNumber("TV_EPISODE_NUMBER", TV_EPISODE_NUMBER, 0);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
 
 updateEpisode(TV_SHOW_NAME, season, number).catch((e) => {
   console.error(e.message);

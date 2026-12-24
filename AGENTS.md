@@ -101,6 +101,8 @@ When flipt.io is unreachable, flags fall back to safe defaults defined in `DEFAU
 - `MAINTENANCE_MODE` defaults to `true` (app available)
 - `SIGNUP_DISABLED` defaults to `true` (signup closed), so signup never opens just because flipt.io is unreachable
 
+Scripts don't use these defaults: `evaluateBooleanFromScripts` throws when flipt.io is unreachable or returns no result, so the job fails. A script whose flag is disabled skips its work and exits with code 0.
+
 ### Build Commands (Validated Working Order)
 
 ```bash
@@ -177,6 +179,7 @@ Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E datab
 
 - `scripts/`: Utility scripts for episode management and data updates
 - All scripts are TypeScript files using tsx runner
+- Scripts run on import and aren't covered by the unit tests, so shared logic lives in `app/models/`: `fetchJSONWithRateLimitRetry` and `fetchShowIfExists` for TVMaze requests, `getOnlyShowByName` for show lookups (fails when several shows share the name), `parseWholeNumber` for numeric input, `processEach` and `reportFailures` for batch jobs
 
 ## Testing & Validation Strategy
 

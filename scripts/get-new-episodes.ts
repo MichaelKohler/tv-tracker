@@ -5,6 +5,7 @@ import { FLAGS, evaluateBooleanFromScripts } from "../app/flags.server";
 import { getAllRunningShowIds, prepareShow } from "../app/models/show.server";
 import { processEach, reportFailures } from "../app/models/batch-job.server";
 import { TV_GET_API_PREFIX } from "../app/constants";
+import { createMissingEpisodes } from "../app/models/episode.server";
 import { fetchJSONWithRateLimitRetry } from "../app/models/maze.server";
 import { prisma } from "../app/db.server";
 
@@ -14,7 +15,7 @@ async function update() {
   );
   if (!fetchFromSource) {
     console.log("Feature flag for fetching from source is disabled, skipping");
-    process.exit(1);
+    return;
   }
 
   console.log("Starting update..");
@@ -60,35 +61,12 @@ async function updateEpisodes(showId: Show["mazeId"]) {
     `Found ${existingShow.name} in database, starting update of episodes`
   );
 
-  const existingEpisodes = await prisma.episode.findMany({
-    where: {
-      showId: existingShow.id,
-    },
-    select: {
-      mazeId: true,
-    },
-  });
-  const existingEpisodesIds = existingEpisodes.map(
-    (episode: (typeof existingEpisodes)[number]) => episode.mazeId
+  const createdCount = await createMissingEpisodes(
+    existingShow.id,
+    episodes ?? []
   );
 
-  console.log(`Found ${existingEpisodesIds.length} episodes in database`);
-
-  const episodesToCreate =
-    episodes?.filter(
-      (episode) => !existingEpisodesIds.includes(episode.mazeId)
-    ) || [];
-
-  console.log(`Adding ${episodesToCreate.length} episodes..`);
-
-  for (const episode of episodesToCreate) {
-    await prisma.episode.create({
-      data: {
-        ...episode,
-        showId: existingShow.id,
-      },
-    });
-  }
+  console.log(`Added ${createdCount} episodes`);
 }
 
 const { DATABASE_URL } = process.env;

@@ -124,8 +124,10 @@ export async function evaluateBoolean(
 }
 
 export async function evaluateBooleanFromScripts(flag: string) {
+  let booleanEvaluationResponse;
+
   try {
-    const booleanEvaluationResponse = await (
+    booleanEvaluationResponse = await (
       await getFliptClient()
     ).evaluation.boolean({
       namespaceKey: "default",
@@ -133,20 +135,15 @@ export async function evaluateBooleanFromScripts(flag: string) {
       entityId: "scripts",
       context: {},
     });
-
-    if (booleanEvaluationResponse) {
-      return booleanEvaluationResponse.enabled;
-    }
-
-    console.warn(
-      `Flipt returned null for flag ${flag} in scripts, using default`
-    );
-    return DEFAULT_FLAG_VALUES[flag] ?? false;
   } catch (error) {
-    console.error(
-      `Failed to evaluate boolean flag ${flag} from scripts:`,
-      error
-    );
-    return DEFAULT_FLAG_VALUES[flag] ?? false;
+    const message = `Failed to evaluate boolean flag ${flag} from scripts`;
+    console.error(`${message}:`, error);
+    throw new Error(message, { cause: error });
   }
+
+  if (!booleanEvaluationResponse) {
+    throw new Error(`Flipt returned no result for flag ${flag} in scripts`);
+  }
+
+  return booleanEvaluationResponse.enabled;
 }

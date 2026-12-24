@@ -14,7 +14,7 @@ async function update() {
   );
   if (!fetchFromSource) {
     console.log("Feature flag for fetching from source is disabled, skipping");
-    process.exit(1);
+    return;
   }
 
   console.log("Starting update..");

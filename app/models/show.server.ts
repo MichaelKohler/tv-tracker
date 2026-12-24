@@ -57,6 +57,24 @@ export async function getShowByUserIdAndName({
   return show;
 }
 
+export async function getOnlyShowByName(name: Show["name"]) {
+  const shows = await prisma.show.findMany({
+    where: {
+      name,
+    },
+  });
+
+  if (shows.length === 0) {
+    throw new Error("EXISTING_SHOW_NOT_FOUND");
+  }
+
+  if (shows.length > 1) {
+    throw new Error(`MULTIPLE_SHOWS_FOUND: ${name}`);
+  }
+
+  return shows[0];
+}
+
 export async function getShowsByUserId(userId: User["id"], archived = false) {
   const now = new Date();
   const showsOnUser = await prisma.showOnUser.findMany({
