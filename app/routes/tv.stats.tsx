@@ -16,6 +16,7 @@ import { getUserId, requireUserId } from "../session.server";
 import { logError, logInfo } from "../logger.server";
 import MonthlyEpisodesChart from "../components/monthly-episodes-chart";
 import StatCard from "../components/stat-card";
+import { formatRuntime } from "../utils";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const statsRoute = await evaluateBoolean(
@@ -103,23 +104,6 @@ function formatWatchTime(minutes: number): string {
   } else {
     return `${minutes}m`;
   }
-}
-
-function formatRuntime(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-
-  const hourText =
-    hours > 0 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "";
-  const minuteText =
-    remainingMinutes > 0
-      ? `${remainingMinutes} ${remainingMinutes === 1 ? "minute" : "minutes"}`
-      : "";
-
-  if (hourText && minuteText) {
-    return `${hourText} and ${minuteText}`;
-  }
-  return hourText || minuteText;
 }
 
 export default function TVStats() {

@@ -227,4 +227,36 @@ describe("TVShow Route", () => {
       screen.getByText(/There was an error while unarchiving the show/)
     ).toBeInTheDocument();
   });
+
+  it("renders error if ignoring episode failed", () => {
+    vi.mocked(useActionData).mockReturnValue({
+      error: "MARKING_EPISODE_IGNORED_FAILED",
+    });
+
+    render(<TVShow />);
+
+    expect(screen.getByText("Ignoring episode failed")).toBeInTheDocument();
+    expect(
+      screen.getByText(/There was an error while ignoring the episode/)
+    ).toBeInTheDocument();
+  });
+
+  it("renders error if unignoring episode failed", () => {
+    vi.mocked(useActionData).mockReturnValue({
+      error: "MARKING_EPISODE_UNIGNORED_FAILED",
+    });
+
+    render(<TVShow />);
+
+    expect(screen.getByText("Unignoring episode failed")).toBeInTheDocument();
+    expect(
+      screen.getByText(/There was an error while unignoring the episode/)
+    ).toBeInTheDocument();
+  });
+
+  it("renders no error if the action succeeded", () => {
+    render(<TVShow />);
+
+    expect(screen.queryByText(/There was an error/)).not.toBeInTheDocument();
+  });
 });

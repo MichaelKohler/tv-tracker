@@ -3,6 +3,7 @@ import { Form, useNavigation } from "react-router";
 import type { Episode, Show } from "../generated/prisma/browser";
 
 import { EPISODE_FALLBACK_IMG_PATH } from "../constants";
+import InlineSpinner from "./inline-spinner";
 import { padNumber } from "../utils";
 
 interface Props {
@@ -14,16 +15,6 @@ interface Props {
   ignoredEpisodes: Episode["id"][];
   showId: Show["id"];
   now: Date;
-}
-
-function InlineSpinner() {
-  return (
-    <output
-      className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-t-current border-gray-300/50"
-      aria-label="Loading"
-      data-testid="spinner"
-    />
-  );
 }
 
 export default function EpisodeList({
