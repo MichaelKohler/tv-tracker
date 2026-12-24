@@ -6,7 +6,7 @@ import {
   useActionData,
   useLoaderData,
 } from "react-router";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { Passkey } from "../generated/prisma/browser";
 
 import * as passkeyModel from "../models/passkey.server";
@@ -67,6 +67,25 @@ vi.mock("../session.server", async () => ({
     .fn<() => Promise<unknown>>()
     .mockResolvedValue({}),
 }));
+
+const stubCanceledPasskeyPrompt = () => {
+  vi.stubGlobal("PublicKeyCredential", vi.fn<() => void>());
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValue(
+        Response.json({ challenge: "dGVzdA", rpId: "localhost" })
+      )
+  );
+  Object.defineProperty(navigator, "credentials", {
+    configurable: true,
+    value: {
+      get: () =>
+        Promise.reject(new DOMException("cancelled", "NotAllowedError")),
+    },
+  });
+};
 
 describe("Account Deletion Route", () => {
   beforeEach(() => {
@@ -134,6 +153,27 @@ describe("Account Deletion Route", () => {
     expect(
       screen.queryByLabelText("Confirm with password")
     ).not.toBeInTheDocument();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "credentials");
+  });
+
+  it("shows an error when the passkey prompt is canceled", async () => {
+    stubCanceledPasskeyPrompt();
+    vi.mocked(useLoaderData).mockReturnValue({
+      deleteAccountEnabled: true,
+      hasPassword: false,
+      hasPasskeys: true,
+    });
+
+    render(<Deletion />);
+    fireEvent.click(screen.getByText("Delete my account with passkey"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Authentication canceled or timed out"
+    );
   });
 
   it("renders message if feature is disabled", () => {

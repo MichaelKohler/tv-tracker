@@ -1,8 +1,8 @@
 import { Form, useActionData, useNavigation, useSubmit } from "react-router";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { startAuthentication } from "@simplewebauthn/browser";
+import { type FormEvent, useEffect, useRef } from "react";
 
 import type { action } from "../routes/account";
+import { usePasskeyAuthentication } from "../hooks/use-passkey-authentication";
 
 interface PasswordChangeFormProps {
   resetToken: string;
@@ -21,9 +21,10 @@ export function PasswordChangeForm({
   const newPasswordRef = useRef<HTMLInputElement>(null);
   const passwordConfirmRef = useRef<HTMLInputElement>(null);
   const navigation = useNavigation();
-  const [isVerifyingPasskey, setIsVerifyingPasskey] = useState(false);
+  const { authenticate, isAuthenticating, passkeyError } =
+    usePasskeyAuthentication();
   const isSubmitting =
-    isVerifyingPasskey ||
+    isAuthenticating ||
     (navigation.state !== "idle" &&
       navigation.formData?.has("newPassword") === true);
 
@@ -55,26 +56,13 @@ export function PasswordChangeForm({
     }
 
     e.preventDefault();
-    setIsVerifyingPasskey(true);
 
     const formData = new FormData(e.currentTarget);
 
-    try {
-      const optionsResponse = await fetch("/passkey/reauth-options");
-      if (!optionsResponse.ok) {
-        throw new Error("Failed to get authentication options");
-      }
-
-      const options = await optionsResponse.json();
-      const credential = await startAuthentication({ optionsJSON: options });
-
+    await authenticate(async (credential) => {
       formData.append("passkeyCredential", JSON.stringify(credential));
       await submit(formData, { method: "post" });
-    } catch (error) {
-      console.error("Passkey authentication failed:", error);
-    } finally {
-      setIsVerifyingPasskey(false);
-    }
+    });
   }
 
   if (!isEnabled) {
@@ -196,6 +184,12 @@ export function PasswordChangeForm({
           {actionData?.errors?.generic && (
             <p className="pt-1 text-mkerror" id="generic-error">
               {actionData.errors.generic}
+            </p>
+          )}
+
+          {passkeyError && (
+            <p role="alert" className="pt-1 text-mkerror">
+              {passkeyError}
             </p>
           )}
 

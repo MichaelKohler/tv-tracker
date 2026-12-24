@@ -13,13 +13,13 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { startAuthentication } from "@simplewebauthn/browser";
 
 import { checkRateLimit, getClientIp } from "../rate-limiter.server";
 import { createUserSession, getSession, getUserId } from "../session.server";
 import { hashEmail, logError, logInfo } from "../logger.server";
 import { safeRedirect, validateAndSanitizeEmail } from "../utils";
 import { CREDENTIAL_CHANGED_ERROR } from "../models/session.server";
+import { usePasskeyAuthentication } from "../hooks/use-passkey-authentication";
 import { verifyLogin } from "../models/user.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -149,8 +149,8 @@ export default function LoginPage() {
   const emailRef = React.useRef<HTMLInputElement>(null);
   const passwordRef = React.useRef<HTMLInputElement>(null);
 
-  const [isAuthenticating, setIsAuthenticating] = React.useState(false);
-  const [passkeyError, setPasskeyError] = React.useState<string | null>(null);
+  const { authenticate, isAuthenticating, passkeyError } =
+    usePasskeyAuthentication({ optionsUrl: "/passkey/login-options" });
 
   React.useEffect(() => {
     if (actionData?.errors.email) {
@@ -161,20 +161,7 @@ export default function LoginPage() {
   }, [actionData]);
 
   async function handlePasskeyLogin() {
-    setIsAuthenticating(true);
-    setPasskeyError(null);
-
-    try {
-      const optionsResponse = await fetch("/passkey/login-options");
-
-      if (!optionsResponse.ok) {
-        throw new Error("Failed to get authentication options");
-      }
-
-      const options = await optionsResponse.json();
-
-      const credential = await startAuthentication({ optionsJSON: options });
-
+    await authenticate(async (credential) => {
       const rememberCheckbox = document.getElementById(
         "remember"
       ) as HTMLInputElement;
@@ -196,23 +183,7 @@ export default function LoginPage() {
       }
 
       window.location.href = safeRedirect(redirectTo, "/tv");
-    } catch (error) {
-      const errorMessages: Record<string, string> = {
-        NotAllowedError: "Authentication canceled or timed out",
-        NotSupportedError: "Your browser doesn't support passkeys",
-        AbortError: "Authentication was canceled",
-      };
-
-      setPasskeyError(
-        error instanceof Error && error.name in errorMessages
-          ? errorMessages[error.name]
-          : error instanceof Error
-            ? error.message
-            : "Failed to authenticate with passkey. Please try again."
-      );
-    } finally {
-      setIsAuthenticating(false);
-    }
+    });
   }
 
   return (
@@ -334,7 +305,11 @@ export default function LoginPage() {
       >
         {isAuthenticating ? "Authenticating..." : "Sign in with Passkey"}
       </button>
-      {passkeyError && <p className="mt-2 text-mkerror">{passkeyError}</p>}
+      {passkeyError && (
+        <p role="alert" className="mt-2 text-mkerror">
+          {passkeyError}
+        </p>
+      )}
     </main>
   );
 }

@@ -1,8 +1,8 @@
-import { type FormEvent, useState } from "react";
 import { useActionData, useSubmit } from "react-router";
-import { startAuthentication } from "@simplewebauthn/browser";
+import type { FormEvent } from "react";
 
 import type { action } from "../routes/account";
+import { usePasskeyAuthentication } from "../hooks/use-passkey-authentication";
 
 interface PasswordRemoveProps {
   hasPassword: boolean;
@@ -15,20 +15,8 @@ export function PasswordRemove({
 }: PasswordRemoveProps) {
   const actionData = useActionData<typeof action>();
   const submit = useSubmit();
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [previousActionData, setPreviousActionData] = useState(actionData);
-
-  if (actionData !== previousActionData) {
-    setPreviousActionData(actionData);
-    if (
-      (actionData &&
-        "intent" in actionData &&
-        actionData.intent === "remove-password") ||
-      actionData?.errors?.generic
-    ) {
-      setIsRemoving(false);
-    }
-  }
+  const { authenticate, isAuthenticating, passkeyError } =
+    usePasskeyAuthentication();
 
   async function handleRemovePassword(e: FormEvent) {
     e.preventDefault();
@@ -41,26 +29,13 @@ export function PasswordRemove({
       return;
     }
 
-    setIsRemoving(true);
-
-    try {
-      const optionsResponse = await fetch("/passkey/reauth-options");
-      if (!optionsResponse.ok) {
-        throw new Error("Failed to get authentication options");
-      }
-
-      const options = await optionsResponse.json();
-      const credential = await startAuthentication({ optionsJSON: options });
-
+    await authenticate(async (credential) => {
       const formData = new FormData();
       formData.append("intent", "remove-password");
       formData.append("passkeyCredential", JSON.stringify(credential));
 
-      void submit(formData, { method: "post" });
-    } catch (error) {
-      setIsRemoving(false);
-      console.error("Passkey authentication failed:", error);
-    }
+      await submit(formData, { method: "post" });
+    });
   }
 
   if (!hasPassword) {
@@ -94,11 +69,17 @@ export function PasswordRemove({
       <form onSubmit={handleRemovePassword}>
         <button
           type="submit"
-          disabled={isRemoving}
+          disabled={isAuthenticating}
           className="w-full rounded bg-mkerror py-2 px-4 text-center text-white hover:bg-mkerror-muted active:bg-mkerror-muted"
         >
-          {isRemoving ? "Removing Password..." : "Remove Password"}
+          {isAuthenticating ? "Removing Password..." : "Remove Password"}
         </button>
+
+        {passkeyError && (
+          <p role="alert" className="mt-2 text-mkerror">
+            {passkeyError}
+          </p>
+        )}
 
         {actionData?.errors?.generic && (
           <p className="mt-2 text-mkerror">{actionData.errors.generic}</p>
