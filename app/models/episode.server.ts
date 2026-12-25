@@ -7,6 +7,25 @@ import {
 } from "../months";
 import { prisma } from "../db.server";
 
+const MISSING_INFO_FILTER = {
+  OR: [
+    {
+      imageUrl: "",
+    },
+    {
+      imageUrl: null,
+    },
+    {
+      name: {
+        in: ["", "TBA"],
+      },
+    },
+    {
+      summary: "",
+    },
+  ],
+} satisfies Prisma.EpisodeWhereInput;
+
 async function verifyUserOwnsShow({
   userId,
   showId,
@@ -362,26 +381,32 @@ export async function getConnectedEpisodeCount() {
   });
 }
 
+export async function getWatchedEpisodeCount() {
+  return prisma.episodeOnUser.count({ where: { ignored: false } });
+}
+
+export async function getIgnoredEpisodeCount() {
+  return prisma.episodeOnUser.count({ where: { ignored: true } });
+}
+
+export async function getUpcomingEpisodeCount() {
+  return prisma.episode.count({ where: { airDate: { gt: new Date() } } });
+}
+
+export async function getEpisodeMissingInfoCount() {
+  return prisma.episode.count({ where: MISSING_INFO_FILTER });
+}
+
+export async function getEpisodeLastUpdatedAt() {
+  const { _max } = await prisma.episode.aggregate({
+    _max: { updatedAt: true },
+  });
+  return _max.updatedAt;
+}
+
 export async function getEpisodesWithMissingInfo() {
   const episode = await prisma.episode.findMany({
-    where: {
-      OR: [
-        {
-          imageUrl: "",
-        },
-        {
-          imageUrl: null,
-        },
-        {
-          name: {
-            in: ["", "TBA"],
-          },
-        },
-        {
-          summary: "",
-        },
-      ],
-    },
+    where: MISSING_INFO_FILTER,
     select: {
       id: true,
       mazeId: true,

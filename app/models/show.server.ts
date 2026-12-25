@@ -501,6 +501,14 @@ export async function getShowCount() {
   return prisma.show.count();
 }
 
+export async function getRunningShowCount() {
+  return prisma.show.count({ where: { ended: null } });
+}
+
+export async function getTrackedShowCount(archived: boolean) {
+  return prisma.showOnUser.count({ where: { archived } });
+}
+
 export async function getConnectedShowCount() {
   return prisma.show.count({
     where: {

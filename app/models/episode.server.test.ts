@@ -3,12 +3,17 @@ import {
   getConnectedEpisodeCount,
   getEpisodeByShowIdAndNumbers,
   getEpisodeCount,
+  getEpisodeLastUpdatedAt,
+  getEpisodeMissingInfoCount,
   getEpisodesWithMissingInfo,
+  getIgnoredEpisodeCount,
   getLast12MonthsStats,
   getRecentlyWatchedEpisodes,
   getTotalWatchTimeForUser,
   getUnwatchedEpisodesCountForUser,
+  getUpcomingEpisodeCount,
   getUpcomingEpisodes,
+  getWatchedEpisodeCount,
   getWatchedEpisodesCountForUser,
   markAllEpisodesAsWatched,
   markEpisodeAsIgnored,
@@ -208,6 +213,59 @@ describe("Episode Model", () => {
         },
       },
     });
+  });
+
+  it("getWatchedEpisodeCount should return count", async () => {
+    vi.mocked(prisma.episodeOnUser.count).mockResolvedValue(3);
+    expect(await getWatchedEpisodeCount()).toBe(3);
+    expect(prisma.episodeOnUser.count).toHaveBeenCalledWith({
+      where: { ignored: false },
+    });
+  });
+
+  it("getIgnoredEpisodeCount should return count", async () => {
+    vi.mocked(prisma.episodeOnUser.count).mockResolvedValue(3);
+    expect(await getIgnoredEpisodeCount()).toBe(3);
+    expect(prisma.episodeOnUser.count).toHaveBeenCalledWith({
+      where: { ignored: true },
+    });
+  });
+
+  it("getUpcomingEpisodeCount should return count", async () => {
+    vi.mocked(prisma.episode.count).mockResolvedValue(3);
+    expect(await getUpcomingEpisodeCount()).toBe(3);
+    expect(prisma.episode.count).toHaveBeenCalledWith({
+      where: { airDate: { gt: expect.any(Date) } },
+    });
+  });
+
+  it("getEpisodeMissingInfoCount should count the episodes the update job selects", async () => {
+    prisma.episode.count.mockResolvedValue(3);
+    prisma.episode.findMany.mockResolvedValue([]);
+
+    expect(await getEpisodeMissingInfoCount()).toBe(3);
+    await getEpisodesWithMissingInfo();
+
+    const where = {
+      OR: [
+        { imageUrl: "" },
+        { imageUrl: null },
+        { name: { in: ["", "TBA"] } },
+        { summary: "" },
+      ],
+    };
+    expect(prisma.episode.count).toHaveBeenCalledWith({ where });
+    expect(prisma.episode.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where })
+    );
+  });
+
+  it("getEpisodeLastUpdatedAt should return the latest update", async () => {
+    const updatedAt = new Date("2026-01-01T00:00:00Z");
+    prisma.episode.aggregate.mockResolvedValue({
+      _max: { updatedAt },
+    } as never);
+    expect(await getEpisodeLastUpdatedAt()).toBe(updatedAt);
   });
 
   it("markEpisodeAsWatched should create entry", async () => {

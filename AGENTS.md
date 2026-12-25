@@ -181,6 +181,7 @@ Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E datab
 - `app/root.tsx`: Root layout, security headers, global styles
 - `app/sentry-config.ts`: Sentry DSN and trace sample rate, shared by `entry.client.tsx` and `instrumentation.server.ts`. The server follows the sampling decision of a trace the client started, so both must use the same rate
 - `app/routes/`: File-based routing (React Router v7)
+- `app/routes/metrics.tsx`: Public `/metrics` endpoint in the Prometheus text format. Add a metric by adding an entry to `METRICS`.
 - `app/components/`: Reusable UI components (all with tests)
 - `app/hooks/`: Reusable hooks
 - `app/styles/tailwind.css`: Custom Tailwind theme with CSS variables
