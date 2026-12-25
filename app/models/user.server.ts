@@ -254,3 +254,21 @@ export async function verifyLogin(email: User["email"], password: string) {
 export async function getUserCount() {
   return prisma.user.count();
 }
+
+export async function getActiveUserCount(since: Date) {
+  return prisma.user.count({
+    where: { episodes: { some: { createdAt: { gte: since } } } },
+  });
+}
+
+export async function getUserWithPasskeyCount() {
+  return prisma.user.count({ where: { passkeys: { some: {} } } });
+}
+
+export async function getUserWithPasswordCount() {
+  return prisma.user.count({ where: { password: { isNot: null } } });
+}
+
+export async function getUnusedInviteCount() {
+  return prisma.invite.count();
+}

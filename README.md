@@ -45,6 +45,10 @@ Adding a show results in a link in `ShowsOnUser` to keep track which user has ad
 
 Episode links to users are stored in the `EpisodeOnUser` table. Whenever a new show is added, all episodes are marked as unwatched. When an episode gets marked as watched, a new entry in the `EpisodeOnUser` table is created. This saves storage space as not every episode needs to be added to every user.
 
+## Metrics
+
+`/metrics` exports gauges in the Prometheus text format: shows, episodes, users, sessions, invites, and when an episode was last updated. The endpoint needs no login.
+
 ## Feature Flags
 
 Certain features are configured through feature flags. I am using flipt.io for this. By default the `FLIPT_ENVIRONMENT` is set to an empty string, which means that everything will be enabled by default.

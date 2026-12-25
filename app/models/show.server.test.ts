@@ -7,6 +7,7 @@ import {
   getArchivedShowsCountForUser,
   getConnectedShowCount,
   getOnlyShowByName,
+  getRunningShowCount,
   getShowById,
   getShowByUserIdAndName,
   getShowCount,
@@ -14,6 +15,7 @@ import {
   getShowsTrackedByUser,
   getSortedArchivedShowsByUserId,
   getSortedShowsByUserId,
+  getTrackedShowCount,
   prepareShow,
   removeShowFromUser,
   searchShows,
@@ -97,6 +99,20 @@ describe("Show Model", () => {
     vi.mocked(prisma.show.findMany).mockResolvedValue([SHOW, SHOW2]);
     const runningShowIds = await getAllRunningShowIds();
     expect(runningShowIds).toStrictEqual(["1", "maze2"]);
+  });
+
+  it("getRunningShowCount should return count", async () => {
+    vi.mocked(prisma.show.count).mockResolvedValue(3);
+    expect(await getRunningShowCount()).toBe(3);
+    expect(prisma.show.count).toHaveBeenCalledWith({ where: { ended: null } });
+  });
+
+  it("getTrackedShowCount should return count", async () => {
+    vi.mocked(prisma.showOnUser.count).mockResolvedValue(3);
+    expect(await getTrackedShowCount(true)).toBe(3);
+    expect(prisma.showOnUser.count).toHaveBeenCalledWith({
+      where: { archived: true },
+    });
   });
 
   it("getSortedArchivedShowsByUserId should return archived ids and unwatched count in sorted manner", async () => {

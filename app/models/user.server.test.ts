@@ -7,10 +7,14 @@ import {
   createUserWithInvite,
   deleteUserByEmail,
   deleteUserByUserId,
+  getActiveUserCount,
+  getUnusedInviteCount,
   getUserByEmail,
   getUserById,
   getUserByPlexToken,
   getUserCount,
+  getUserWithPasskeyCount,
+  getUserWithPasswordCount,
   removePassword,
   resetPlexToken,
   userHasPassword,
@@ -270,6 +274,37 @@ describe("User Model", () => {
     prisma.user.count.mockResolvedValue(2);
     const count = await getUserCount();
     expect(count).toBe(2);
+  });
+
+  it("getActiveUserCount should count users active since the date", async () => {
+    const since = new Date("2026-01-01T00:00:00Z");
+    prisma.user.count.mockResolvedValue(3);
+    expect(await getActiveUserCount(since)).toBe(3);
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: { episodes: { some: { createdAt: { gte: since } } } },
+    });
+  });
+
+  it("getUserWithPasskeyCount should return count", async () => {
+    vi.mocked(prisma.user.count).mockResolvedValue(3);
+    expect(await getUserWithPasskeyCount()).toBe(3);
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: { passkeys: { some: {} } },
+    });
+  });
+
+  it("getUserWithPasswordCount should return count", async () => {
+    vi.mocked(prisma.user.count).mockResolvedValue(3);
+    expect(await getUserWithPasswordCount()).toBe(3);
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: { password: { isNot: null } },
+    });
+  });
+
+  it("getUnusedInviteCount should return count", async () => {
+    vi.mocked(prisma.invite.count).mockResolvedValue(3);
+    expect(await getUnusedInviteCount()).toBe(3);
+    expect(prisma.invite.count).toHaveBeenCalledWith();
   });
 
   it("changePassword should throw error if no email or token passed", async () => {

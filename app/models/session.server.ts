@@ -166,3 +166,11 @@ export async function deleteUserSessions(userId: string) {
     revokeUserSessions(transaction, userId)
   );
 }
+
+export async function getActiveSessionCount() {
+  return prisma.session.count({ where: { expiresAt: { gt: new Date() } } });
+}
+
+export async function getExpiredSessionCount() {
+  return prisma.session.count({ where: { expiresAt: { lte: new Date() } } });
+}
