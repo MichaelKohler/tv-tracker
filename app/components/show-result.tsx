@@ -1,5 +1,6 @@
 import { Form, useNavigation } from "react-router";
 
+import { IMDB_TITLE_PREFIX } from "../constants";
 import type { SearchResultShow } from "../types/show";
 
 import Spinner from "./spinner";
@@ -9,9 +10,14 @@ interface Props {
   features?: {
     addShow: boolean;
   };
+  preventScrollReset?: boolean;
 }
 
-export default function ShowResult({ show, features }: Props) {
+export default function ShowResult({
+  show,
+  features,
+  preventScrollReset = false,
+}: Props) {
   const navigation = useNavigation();
   const isAddingShow = navigation?.formData?.get("intent") === "add-show";
   const addingShowId = navigation?.formData?.get("showId");
@@ -19,21 +25,27 @@ export default function ShowResult({ show, features }: Props) {
   return (
     <div className="my-3 rounded-lg border-2 border-mklight-300 bg-mklight-100 px-5 py-5">
       <div className="flex flex-row">
-        <div className="flex flex-none flex-col">
-          {show.imageUrl && <img src={show.imageUrl} alt="" />}
+        <div className="flex w-24 flex-none flex-col sm:w-auto">
+          {show.imageUrl && (
+            <img
+              src={show.imageUrl}
+              alt=""
+              loading={show.imdb ? "lazy" : undefined}
+            />
+          )}
         </div>
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <h2
             className={`${
-              show.imageUrl ? "pl-10" : ""
-            } pr-10 font-title text-lg`}
+              show.imageUrl ? "pl-4 sm:pl-10" : ""
+            } font-title sm:pr-10 text-lg`}
           >
             {show.name}
           </h2>
           <div
             className={`flex flex-col ${
-              show.imageUrl ? "pl-10" : ""
-            } py-3 pr-10`}
+              show.imageUrl ? "pl-4 sm:pl-10" : ""
+            } py-3 sm:pr-10`}
           >
             {show.premiered && (
               <p>
@@ -53,13 +65,27 @@ export default function ShowResult({ show, features }: Props) {
               </p>
             )}
 
+            {show.imdb && (
+              <p>
+                <strong>IMDb rating:</strong>{" "}
+                <a
+                  href={`${IMDB_TITLE_PREFIX}${show.imdb.id}/`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {show.imdb.rating.toFixed(1)}
+                </a>{" "}
+                ({show.imdb.votes.toLocaleString("en")} votes)
+              </p>
+            )}
+
             {isAddingShow && addingShowId === show.mazeId.toString() && (
               <div className="mt-4">
                 <Spinner />
               </div>
             )}
             {!isAddingShow && features?.addShow && (
-              <Form method="post">
+              <Form method="post" preventScrollReset={preventScrollReset}>
                 <input type="hidden" name="showId" value={show.mazeId} />
                 <input type="hidden" name="intent" value="add-show" />
                 <button

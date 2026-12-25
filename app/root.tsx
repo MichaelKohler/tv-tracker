@@ -59,12 +59,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     recentlyWatchedRoute,
     statsRoute,
     archiveEnabled,
+    recommendations,
   ] = await Promise.all([
     evaluateBoolean(FLAGS.MAINTENANCE_MODE_DISABLED, userId),
     evaluateBoolean(FLAGS.UPCOMING_ROUTE, userId),
     evaluateBoolean(FLAGS.RECENTLY_WATCHED_ROUTE, userId),
     evaluateBoolean(FLAGS.STATS_ROUTE, userId),
     evaluateBoolean(FLAGS.ARCHIVE, userId),
+    evaluateBoolean(FLAGS.RECOMMENDATIONS, userId),
   ]);
 
   return {
@@ -76,6 +78,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       recentlyWatchedRoute,
       statsRoute,
       archive: archiveEnabled,
+      recommendations,
     },
   };
 };
@@ -86,6 +89,7 @@ const FALLBACK_FEATURES = {
   recentlyWatchedRoute: false,
   statsRoute: false,
   archive: false,
+  recommendations: false,
 };
 
 function App({
@@ -100,6 +104,7 @@ function App({
     recentlyWatchedRoute: boolean;
     statsRoute: boolean;
     archive: boolean;
+    recommendations: boolean;
   };
   renderLoginButtons?: boolean;
 }) {

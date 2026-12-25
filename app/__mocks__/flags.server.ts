@@ -22,4 +22,5 @@ export const FLAGS = {
   STATS_ROUTE: "stats",
   MARK_ALL_AS_WATCHED: "mark-all-as-watched",
   ARCHIVE: "ignore-unwatched-on-overview",
+  RECOMMENDATIONS: "recommendations",
 } as const satisfies typeof flags.FLAGS;

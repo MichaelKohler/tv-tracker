@@ -13,6 +13,9 @@ export interface TVMazeShowResponse {
   image: {
     medium: string;
   } | null;
+  externals?: {
+    imdb: string | null;
+  };
   _embedded?: {
     episodes: TVMazeEpisodeResponse[];
   };

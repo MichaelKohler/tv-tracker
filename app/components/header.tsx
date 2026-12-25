@@ -15,7 +15,7 @@ function HeaderLink({ to, menuOpen, children }: HeaderLinkProps) {
     <Link
       to={to}
       className={`text-white-700 flex ${
-        menuOpen ? "border-b py-12" : "px-8 py-2"
+        menuOpen ? "border-b py-12" : "px-3 py-2 whitespace-nowrap xl:px-6"
       } text-3xl lg:text-base font-semibold hover:text-mklight-300 hover:transition-colors hover:duration-300 focus:text-mklight-300`}
     >
       {children}
@@ -34,6 +34,7 @@ export default function Header({
     statsRoute: boolean;
     maintenanceMode: boolean;
     archive: boolean;
+    recommendations: boolean;
   };
 }) {
   const isLoggedIn = useIsLoggedIn();
@@ -68,7 +69,7 @@ export default function Header({
         }
       >
         <nav
-          className={`mt-0 flex ${menuOpen ? "flex-col" : "ml-20 flex-row"}`}
+          className={`mt-0 flex ${menuOpen ? "flex-col" : "ml-6 flex-row xl:ml-20"}`}
         >
           {isLoggedIn && (
             <>
@@ -88,6 +89,11 @@ export default function Header({
               {features.archive && (
                 <HeaderLink to="/tv/archive" menuOpen={menuOpen}>
                   Archive
+                </HeaderLink>
+              )}
+              {features.recommendations && (
+                <HeaderLink to="/tv/recommendations" menuOpen={menuOpen}>
+                  Recommendations
                 </HeaderLink>
               )}
               {features.statsRoute && (

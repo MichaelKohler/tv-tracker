@@ -10,10 +10,11 @@ import {
 } from "react-router";
 
 import { FLAGS, evaluateBoolean } from "../flags.server";
-import { addShow, searchShows } from "../models/show.server";
 import { getUserId, requireUserId } from "../session.server";
-import { logError, logInfo } from "../logger.server";
 import ShowResults from "../components/show-results";
+import { addShowFromRequest } from "../add-show.server";
+import { logInfo } from "../logger.server";
+import { searchShows } from "../models/show.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const userId = await requireUserId(request);
@@ -54,30 +55,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const userId = await requireUserId(request);
-  const formData = await request.formData();
-  const showId = formData.get("showId");
+  const { error, status } = await addShowFromRequest(request, userId);
 
-  if (typeof showId !== "string" || !/^\d+$/.test(showId)) {
-    return data({ error: "ADDING_SHOW_FAILED" }, { status: 400 });
-  }
-
-  logInfo("Adding show to watchlist", { showId });
-
-  try {
-    await addShow(userId, showId);
-    logInfo("Show added to watchlist successfully", {
-      showId,
-    });
-  } catch (error) {
-    logError(
-      "Failed to add show to user's watchlist",
-      {
-        showId,
-      },
-      error
-    );
-
-    return data({ error: "ADDING_SHOW_FAILED" }, { status: 500 });
+  if (error) {
+    return data({ error }, { status });
   }
 
   return redirect("/tv");

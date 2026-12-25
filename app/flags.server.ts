@@ -47,6 +47,7 @@ export const FLAGS = {
   STATS_ROUTE: "stats",
   MARK_ALL_AS_WATCHED: "mark-all-as-watched",
   ARCHIVE: "ignore-unwatched-on-overview",
+  RECOMMENDATIONS: "recommendations",
 } as const;
 
 export type Flag = (typeof FLAGS)[keyof typeof FLAGS];
@@ -66,6 +67,7 @@ export const DEFAULT_FLAG_VALUES: Record<Flag, boolean> = {
   [FLAGS.STATS_ROUTE]: false,
   [FLAGS.MARK_ALL_AS_WATCHED]: false,
   [FLAGS.ARCHIVE]: false,
+  [FLAGS.RECOMMENDATIONS]: false,
 };
 
 function isFliptDisabled(): boolean {

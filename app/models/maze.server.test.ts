@@ -3,6 +3,7 @@ import {
   fetchJSONWithRateLimitRetry,
   fetchSearchResults,
   fetchShowIfExists,
+  fetchShowIndexPage,
   fetchShowWithEmbededEpisodes,
 } from "./maze.server";
 
@@ -31,6 +32,34 @@ describe("maze.server", () => {
       expect(error.message).toBe("Test error");
       expect(error.statusCode).toBe(500);
       expect(error.cause).toBe(cause);
+    });
+  });
+
+  describe("fetchShowIndexPage", () => {
+    it("returns the shows of the page", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => [{ id: 1 }],
+      });
+
+      await expect(fetchShowIndexPage(7)).resolves.toEqual([{ id: 1 }]);
+      expect(mockFetch).toHaveBeenCalledWith(
+        "https://api.tvmaze.com/shows?page=7",
+        expect.anything()
+      );
+    });
+
+    it("returns null after the last page", async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 404, statusText: "" });
+
+      await expect(fetchShowIndexPage(999)).resolves.toBeNull();
+    });
+
+    it("throws on other errors", async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 500, statusText: "" });
+
+      await expect(fetchShowIndexPage(1)).rejects.toThrow(TVMazeAPIError);
     });
   });
 

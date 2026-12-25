@@ -94,3 +94,45 @@ test("allows TV flows", async ({ page }) => {
     page.getByText("You have not added any shows yet")
   ).toBeVisible();
 });
+
+test("recommends shows by IMDb rating", async ({ page }) => {
+  await page.getByRole("main").getByRole("link", { name: "Sign up" }).click();
+  await page
+    .getByLabel("Email address")
+    .fill(`${faker.internet.username()}@example.com`);
+  await page.getByLabel("Password").fill("somePasswordIsVeryStrong123");
+  await page.getByLabel("Password").press("Enter");
+  await expect(page).toHaveURL("/tv");
+
+  await page.getByRole("link", { name: "Recommendations" }).click();
+  await expect(page.getByText("Enter a rating to find shows.")).toBeVisible();
+
+  const showNames = page.getByRole("main").getByRole("heading", { level: 2 });
+
+  await page.getByLabel("Minimum IMDb rating").fill("9.4");
+  await page.getByRole("button", { name: "Find shows" }).click();
+  await expect(showNames).toHaveText([
+    "Results",
+    "Breaking Bad",
+    "Band of Brothers",
+  ]);
+
+  await page.getByRole("link", { name: "TV", exact: true }).click();
+  await expect(page.getByText("Your shows")).toBeVisible();
+  await page.getByRole("link", { name: "Recommendations" }).click();
+  await expect(showNames).toHaveText([
+    "Results",
+    "Breaking Bad",
+    "Band of Brothers",
+  ]);
+  await expect(page.getByLabel("Minimum IMDb rating")).toHaveValue("9.4");
+
+  await page.getByLabel("Minimum IMDb rating").fill("9.3");
+  await page.getByLabel("Minimum number of votes").fill("1000000");
+  await page.getByRole("button", { name: "Find shows" }).click();
+  await expect(showNames).toHaveText(["Results", "Breaking Bad", "Chernobyl"]);
+
+  await page.getByRole("button", { name: "Add Show" }).nth(1).click();
+  await expect(page.getByText("Show added to your list.")).toBeVisible();
+  await expect(showNames).toHaveText(["Results", "Breaking Bad"]);
+});

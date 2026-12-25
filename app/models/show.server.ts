@@ -219,7 +219,7 @@ export async function getSortedShowsByUserId(userId: User["id"]) {
   return shows;
 }
 
-async function getAddedShowsMazeIds(userId: User["id"]) {
+export async function getAddedShowsMazeIds(userId: User["id"]) {
   const addedShows = await prisma.show.findMany({
     where: {
       users: {

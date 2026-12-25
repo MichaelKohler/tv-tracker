@@ -78,6 +78,21 @@ model Show {
   userEpisode  EpisodeOnUser[]
 }
 
+model RatedShow {
+  mazeId      Int @id
+  name        String
+  premiered   DateTime?
+  ended       DateTime?
+  imageUrl    String?
+  summary     String
+
+  imdbId      String
+  imdbRating  Float
+  imdbVotes   Int
+
+  @@index([imdbRating, imdbVotes])
+}
+
 model ShowOnUser {
   id         String @id @default(uuid())
   archived   Boolean @default(false)

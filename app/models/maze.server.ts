@@ -1,7 +1,11 @@
 import type { Show } from "../generated/prisma/client";
 
 import type { TVMazeSearchResult, TVMazeShowResponse } from "../types/tvmaze";
-import { TV_GET_API_PREFIX, TV_SEARCH_API_PREFIX } from "../constants";
+import {
+  TV_GET_API_PREFIX,
+  TV_SEARCH_API_PREFIX,
+  TV_SHOW_INDEX_API_PREFIX,
+} from "../constants";
 
 const FETCH_TIMEOUT_MS = 10000;
 
@@ -107,15 +111,12 @@ export async function fetchJSONWithRateLimitRetry<T>(
   }
 }
 
-export async function fetchShowIfExists(
-  showId: Show["mazeId"],
+async function fetchJSONIfExists<T>(
+  url: string,
   options?: RateLimitRetryOptions
-): Promise<TVMazeShowResponse | null> {
+): Promise<T | null> {
   try {
-    return await fetchJSONWithRateLimitRetry<TVMazeShowResponse>(
-      `${TV_GET_API_PREFIX}${showId}`,
-      options
-    );
+    return await fetchJSONWithRateLimitRetry<T>(url, options);
   } catch (error) {
     if (
       error instanceof TVMazeAPIError &&
@@ -126,6 +127,26 @@ export async function fetchShowIfExists(
 
     throw error;
   }
+}
+
+export async function fetchShowIfExists(
+  showId: Show["mazeId"],
+  options?: RateLimitRetryOptions
+): Promise<TVMazeShowResponse | null> {
+  return fetchJSONIfExists<TVMazeShowResponse>(
+    `${TV_GET_API_PREFIX}${showId}`,
+    options
+  );
+}
+
+export async function fetchShowIndexPage(
+  page: number,
+  options?: RateLimitRetryOptions
+): Promise<TVMazeShowResponse[] | null> {
+  return fetchJSONIfExists<TVMazeShowResponse[]>(
+    `${TV_SHOW_INDEX_API_PREFIX}${page}`,
+    options
+  );
 }
 
 export async function fetchShowWithEmbededEpisodes(
