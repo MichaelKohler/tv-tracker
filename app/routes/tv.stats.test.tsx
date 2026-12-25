@@ -5,6 +5,7 @@ import { render, screen } from "@testing-library/react";
 import type { TVMazeSearchResult, TVMazeShowResponse } from "../types/tvmaze";
 import TVStats, { loader } from "./tv.stats";
 import { evaluateBoolean } from "../flags.server";
+import { getTotalWatchTimeForUser } from "../models/episode.server";
 
 vi.mock("react-router", async () => ({
   ...(await vi.importActual("react-router")),
@@ -18,9 +19,6 @@ vi.mock("../flags.server");
 vi.mock("../session.server", async () => ({
   ...(await vi.importActual("../session.server")),
   requireUserId: vi.fn<() => Promise<string>>().mockResolvedValue("123"),
-  getUserId: vi
-    .fn<() => Promise<string | undefined>>()
-    .mockResolvedValue("123"),
 }));
 
 vi.mock("../models/episode.server", () => ({
@@ -221,7 +219,75 @@ describe("TVStats Route", () => {
         params: {},
       });
 
-      expect(result.features.statsRoute).toBe(false);
+      expect(result).toEqual({ features: { statsRoute: false } });
+    });
+
+    it("should load statistics while the flag is being evaluated", async () => {
+      let resolveFlag: (enabled: boolean) => void = () => {};
+      vi.mocked(evaluateBoolean).mockReturnValue(
+        new Promise((resolve) => {
+          resolveFlag = resolve;
+        })
+      );
+
+      const resultPromise = loader({
+        request: new Request("http://localhost:8080/tv/stats"),
+        context: new RouterContextProvider(),
+        url: new URL("http://localhost"),
+        pattern: "",
+        params: {},
+      });
+
+      await vi.waitFor(() => {
+        expect(evaluateBoolean).toHaveBeenCalledWith("stats", "123");
+        expect(getTotalWatchTimeForUser).toHaveBeenCalledWith("123");
+      });
+
+      resolveFlag(true);
+
+      expect(await resultPromise).toMatchObject({
+        totalWatchTime: 150,
+        showsTracked: 10,
+        features: { statsRoute: true },
+      });
+    });
+
+    it("should return an error if loading statistics fails", async () => {
+      vi.mocked(evaluateBoolean).mockResolvedValue(true);
+      vi.mocked(getTotalWatchTimeForUser).mockRejectedValueOnce(
+        new Error("Database unavailable")
+      );
+
+      const result = await loader({
+        request: new Request("http://localhost:8080/tv/stats"),
+        context: new RouterContextProvider(),
+        url: new URL("http://localhost"),
+        pattern: "",
+        params: {},
+      });
+
+      expect(result).toMatchObject({
+        totalWatchTime: 0,
+        error: true,
+        features: { statsRoute: true },
+      });
+    });
+
+    it("should stay unavailable if loading statistics fails while disabled", async () => {
+      vi.mocked(evaluateBoolean).mockResolvedValue(false);
+      vi.mocked(getTotalWatchTimeForUser).mockRejectedValueOnce(
+        new Error("Database unavailable")
+      );
+
+      const result = await loader({
+        request: new Request("http://localhost:8080/tv/stats"),
+        context: new RouterContextProvider(),
+        url: new URL("http://localhost"),
+        pattern: "",
+        params: {},
+      });
+
+      expect(result).toEqual({ features: { statsRoute: false } });
     });
   });
 });
