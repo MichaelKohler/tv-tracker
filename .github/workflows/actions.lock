@@ -34,6 +34,9 @@ workflows:
     '.github/workflows/update-maze-id.yml':
         - 'actions/checkout@v7.0.1'
         - 'voidzero-dev/setup-vp@v1.23.1'
+    '.github/workflows/update-rated-shows.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'voidzero-dev/setup-vp@v1.23.1'
     '.github/workflows/update-show-status.yml':
         - 'actions/checkout@v7.0.1'
         - 'voidzero-dev/setup-vp@v1.23.1'

@@ -13,6 +13,7 @@ const mockFeatures = {
   statsRoute: true,
   maintenanceMode: false,
   archive: true,
+  recommendations: true,
 };
 
 vi.mock("../utils", async () => ({
@@ -80,6 +81,7 @@ describe("Header", () => {
     await expect.element(page.getByText("Account")).toBeInTheDocument();
     await expect.element(page.getByText("Upcoming")).toBeInTheDocument();
     await expect.element(page.getByText("Archive")).toBeInTheDocument();
+    await expect.element(page.getByText("Recommendations")).toBeInTheDocument();
     await expect.element(page.getByText("Logout")).not.toBeInTheDocument();
   });
 
@@ -124,6 +126,7 @@ describe("Header", () => {
           statsRoute: false,
           maintenanceMode: false,
           archive: false,
+          recommendations: false,
         }}
       />
     );
@@ -136,6 +139,9 @@ describe("Header", () => {
       .element(page.getByText("Recently watched"))
       .not.toBeInTheDocument();
     await expect.element(page.getByText("Archive")).not.toBeInTheDocument();
+    await expect
+      .element(page.getByText("Recommendations"))
+      .not.toBeInTheDocument();
     await expect.element(page.getByText("Stats")).not.toBeInTheDocument();
   });
   it("keeps the menu closed when returning to the route it was opened on", async () => {

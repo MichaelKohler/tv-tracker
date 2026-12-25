@@ -93,6 +93,23 @@ describe("ShowResult", () => {
     await expect.element(page.getByText("Rating:")).not.toBeInTheDocument();
   });
 
+  it("renders the IMDb rating with its votes and a link", async () => {
+    await render(
+      <ShowResult
+        show={{
+          ...show,
+          rating: null,
+          imdb: { id: "tt0903747", rating: 9, votes: 2718767 },
+        }}
+      />
+    );
+
+    await expect
+      .element(page.getByRole("link", { name: "9.0" }))
+      .toHaveAttribute("href", "https://www.imdb.com/title/tt0903747/");
+    await expect.element(page.getByText(/2,718,767 votes/)).toBeInTheDocument();
+  });
+
   it("does not render add show button with feature disabled", async () => {
     await render(<ShowResult show={show} features={{ addShow: false }} />);
 

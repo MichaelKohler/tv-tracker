@@ -91,6 +91,10 @@ describe("root loader", () => {
       user.id
     );
     expect(evaluateBoolean).toHaveBeenCalledWith(FLAGS.STATS_ROUTE, user.id);
+    expect(evaluateBoolean).toHaveBeenCalledWith(
+      FLAGS.RECOMMENDATIONS,
+      user.id
+    );
   });
 
   it("propagates the forced logout for a session without a user", async () => {

@@ -323,6 +323,50 @@ async function seed() {
     });
   }
 
+  if ((await prisma.ratedShow.count()) === 0) {
+    await prisma.ratedShow.createMany({
+      data: [
+        {
+          mazeId: 169,
+          name: "Breaking Bad",
+          premiered: new Date("2008-01-20"),
+          ended: new Date("2019-10-11"),
+          imageUrl:
+            "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg",
+          summary:
+            "A high school chemistry teacher turned methamphetamine manufacturer.",
+          imdbId: "tt0903747",
+          imdbRating: 9.5,
+          imdbVotes: 2718767,
+        },
+        {
+          mazeId: 465,
+          name: "Band of Brothers",
+          premiered: new Date("2001-09-09"),
+          ended: new Date("2001-11-04"),
+          imageUrl:
+            "https://static.tvmaze.com/uploads/images/medium_portrait/80/201679.jpg",
+          summary: "The story of Easy Company during World War II.",
+          imdbId: "tt0185906",
+          imdbRating: 9.4,
+          imdbVotes: 616665,
+        },
+        {
+          mazeId: 30770,
+          name: "Chernobyl",
+          premiered: new Date("2019-05-06"),
+          ended: new Date("2019-06-03"),
+          imageUrl:
+            "https://static.tvmaze.com/uploads/images/medium_portrait/193/482599.jpg",
+          summary: "The story of the 1986 nuclear accident.",
+          imdbId: "tt7366338",
+          imdbRating: 9.3,
+          imdbVotes: 1082436,
+        },
+      ],
+    });
+  }
+
   console.log(`Database has been seeded. 🌱`);
   console.log(`Created user: ${email}`);
   console.log(`Created 4 shows with multiple episodes`);

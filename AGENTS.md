@@ -171,8 +171,8 @@ Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E datab
 
 ### Database & Models
 
-- `prisma/schema.prisma`: PostgreSQL schema with User, Session, Show, Episode entities
-- `prisma/seed.ts`: Test data seeding (creates rachel@remix.run test user)
+- `prisma/schema.prisma`: PostgreSQL schema with User, Session, Show, Episode entities. `RatedShow` is separate from `Show`, because every row in `Show` is picked up by the episode update jobs and counted in `/metrics`
+- `prisma/seed.ts`: Test data seeding (creates rachel@remix.run test user, and a few `RatedShow` rows if that table is empty)
 - `app/db.server.ts`: Prisma client with dev/prod connection handling
 - `app/models/`: Server-side data models and business logic
 - `app/session.server.ts`: Authentication session management. The signed cookie holds a random session token, and `getUserId` validates it against the `Session` table on each request, so sessions can be revoked. Credential changes revoke all of a user's sessions and issue the current device a new one in the same transaction, using `prepareSessionRotation`. `createUserSession` locks the `User` row and rechecks the login credential before writing the session, so a login that overlaps a credential change can't outlive it. `logout` fails if the session can't be revoked and leaves the cookie in place; use `clearSessionCookie` only when the server-side session is already gone
@@ -188,12 +188,14 @@ Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E datab
 - `app/components/`: Reusable UI components (all with tests)
 - `app/hooks/`: Reusable hooks
 - `app/styles/tailwind.css`: Custom Tailwind theme with CSS variables
-- `app/constants.ts`: TVMaze API endpoints
+- `app/recommendation-criteria.server.ts`: Validates the criteria of `/tv/recommendations` and remembers the last valid ones in a cookie, so the list shows again when the user comes back. The cookie path is `/tv`, because client-side navigations request `/tv/recommendations.data`
+- `app/constants.ts`: TVMaze and IMDb endpoints
 
 ### Scripts
 
 - `scripts/`: Utility scripts for episode management and data updates
 - All scripts are TypeScript files using tsx runner
+- `scripts/update-rated-shows.ts`: Runs daily and replaces the `RatedShow` table, which `/tv/recommendations` searches. It joins IMDb's daily ratings file with the TVMaze show index by IMDb ID, which takes about 3 minutes, so it can't run in a request. It refuses to replace the table when fewer than half of the existing shows would remain. IMDb allows this data only for personal, non-commercial use and requires the attribution shown on the page
 - Scripts run on import and aren't covered by the unit tests, so shared logic lives in `app/models/`: `fetchJSONWithRateLimitRetry` and `fetchShowIfExists` for TVMaze requests, `getOnlyShowByName` for show lookups (fails when several shows share the name), `parseWholeNumber` for numeric input, `processEach` and `reportFailures` for batch jobs
 
 ## Testing & Validation Strategy

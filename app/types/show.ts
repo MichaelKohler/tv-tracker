@@ -1,3 +1,9 @@
+export interface ImdbRating {
+  id: string;
+  rating: number;
+  votes: number;
+}
+
 export interface SearchResultShow {
   mazeId: number;
   name: string;
@@ -6,4 +12,5 @@ export interface SearchResultShow {
   rating: number | null;
   imageUrl: string | null;
   summary: string;
+  imdb?: ImdbRating;
 }

@@ -27,6 +27,7 @@
     "update:mazeId": "tsx scripts/update-maze-id.ts",
     "update:episodes": "tsx scripts/get-new-episodes.ts",
     "update:episodes:info": "tsx scripts/update-episodes.ts",
+    "update:rated-shows": "tsx scripts/update-rated-shows.ts",
     "update:show:status": "tsx scripts/update-show-status.ts",
     "update:show:endDate": "tsx scripts/update-end-date.ts",
     "validate": "vp check && vp test --run && vp run test:e2e"
