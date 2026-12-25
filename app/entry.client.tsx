@@ -5,8 +5,8 @@ import { hydrateRoot } from "react-dom/client";
 
 import {
   SENTRY_DSN,
-  SENTRY_TRACES_SAMPLE_RATE,
   readSentryEnvironment,
+  readTracesSampleRate,
 } from "./sentry-config";
 import {
   resetTokenScrubbingIntegration,
@@ -19,7 +19,7 @@ Sentry.init({
     document.documentElement,
     import.meta.env.MODE
   ),
-  tracesSampleRate: SENTRY_TRACES_SAMPLE_RATE,
+  tracesSampleRate: readTracesSampleRate(document.documentElement),
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1,
   beforeBreadcrumb: scrubResetTokens,

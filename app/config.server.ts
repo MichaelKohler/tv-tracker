@@ -1,3 +1,5 @@
+import { parseTracesSampleRate } from "./sentry-config";
+
 export type RelyingPartyConfig = {
   name: string;
   id: string;
@@ -74,3 +76,7 @@ export const getRelyingPartyConfig = (
 export const getSentryEnvironment = (
   env: NodeJS.ProcessEnv = process.env
 ): string => env.SENTRY_ENVIRONMENT || env.NODE_ENV || "development";
+
+export const getSentryTracesSampleRate = (
+  env: NodeJS.ProcessEnv = process.env
+): number => parseTracesSampleRate(env.SENTRY_TRACES_SAMPLE_RATE);

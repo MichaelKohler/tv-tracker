@@ -101,13 +101,14 @@ describe("root loader", () => {
   });
 });
 
-describe("Sentry environment", () => {
+describe("Sentry settings", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("is rendered on the document for the client to read", async () => {
+  it("are rendered on the document for the client to read", async () => {
     vi.stubEnv("SENTRY_ENVIRONMENT", "staging");
+    vi.stubEnv("SENTRY_TRACES_SAMPLE_RATE", "0");
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(getUser).mockResolvedValue(null);
 
@@ -122,6 +123,10 @@ describe("Sentry environment", () => {
         "data-sentry-environment",
         "staging"
       )
+    );
+    expect(document.querySelector("html")).toHaveAttribute(
+      "data-sentry-traces-sample-rate",
+      "0"
     );
   });
 });
