@@ -19,10 +19,13 @@ import {
 import React from "react";
 
 import { FLAGS, evaluateBoolean } from "./flags.server";
+import {
+  getSentryEnvironment,
+  getSentryTracesSampleRate,
+} from "./config.server";
 import { getUser, getUserId } from "./session.server";
 import Footer from "./components/footer";
 import Header from "./components/header";
-import { getSentryEnvironment } from "./config.server";
 import { requestContextMiddleware } from "./request-context.server";
 import tailwindStylesheetUrl from "./styles/tailwind.css?url";
 
@@ -70,6 +73,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     isLoggedIn: Boolean(await getUser(request)),
     sentryEnvironment: getSentryEnvironment(),
+    sentryTracesSampleRate: getSentryTracesSampleRate(),
     features: {
       maintenanceMode: !maintenanceModeDisabled,
       upcomingRoute,
@@ -103,14 +107,14 @@ function App({
   };
   renderLoginButtons?: boolean;
 }) {
-  const sentryEnvironment =
-    useRouteLoaderData<typeof loader>("root")?.sentryEnvironment;
+  const rootData = useRouteLoaderData<typeof loader>("root");
 
   return (
     <html
       lang="en"
       className="h-full"
-      data-sentry-environment={sentryEnvironment}
+      data-sentry-environment={rootData?.sentryEnvironment}
+      data-sentry-traces-sample-rate={rootData?.sentryTracesSampleRate}
     >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />

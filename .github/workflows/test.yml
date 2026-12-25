@@ -132,6 +132,7 @@ jobs:
           PORT: 5173
           SESSION_SECRET: super-duper-s3cret
           NODE_ENV: production
+          SENTRY_ENVIRONMENT: ci
           FLIPT_URL: ""
           FLIPT_TOKEN: ""
           FLIPT_ENVIRONMENT: ""

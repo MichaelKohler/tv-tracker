@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { getRelyingPartyConfig, getSentryEnvironment } from "./config.server";
+import {
+  getRelyingPartyConfig,
+  getSentryEnvironment,
+  getSentryTracesSampleRate,
+} from "./config.server";
 
 describe("getRelyingPartyConfig", () => {
   it("falls back to localhost defaults outside production", () => {
@@ -107,5 +111,20 @@ describe("getSentryEnvironment", () => {
 
   it("falls back to development when nothing is set", () => {
     expect(getSentryEnvironment({} as NodeJS.ProcessEnv)).toBe("development");
+  });
+});
+
+describe("getSentryTracesSampleRate", () => {
+  it("reads SENTRY_TRACES_SAMPLE_RATE", () => {
+    expect(
+      getSentryTracesSampleRate({
+        NODE_ENV: "production",
+        SENTRY_TRACES_SAMPLE_RATE: "0.25",
+      })
+    ).toBe(0.25);
+  });
+
+  it("defaults to 1", () => {
+    expect(getSentryTracesSampleRate({ NODE_ENV: "production" })).toBe(1);
   });
 });

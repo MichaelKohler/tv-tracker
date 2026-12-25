@@ -19,6 +19,8 @@ export default Sentry.createSentryHandleRequest({
   createReadableStreamFromReadable,
 });
 
+export const instrumentations = [Sentry.createSentryServerInstrumentation()];
+
 export const handleError = Sentry.createSentryHandleError({
   logErrors: false,
 });

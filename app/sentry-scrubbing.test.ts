@@ -79,4 +79,20 @@ describe("resetTokenScrubbingIntegration", () => {
       integration.processEvent({ request: { url: "/account?token=abc123" } })
     ).toEqual({ request: { url: `/account?token=${FILTERED_VALUE}` } });
   });
+
+  it("scrubs streamed spans in place", () => {
+    const span = {
+      name: "GET /account?token=abc123",
+      attributes: { "url.full": "https://example.com/account?token=abc123" },
+    };
+
+    resetTokenScrubbingIntegration().processSpan(span);
+
+    expect(span).toEqual({
+      name: `GET /account?token=${FILTERED_VALUE}`,
+      attributes: {
+        "url.full": `https://example.com/account?token=${FILTERED_VALUE}`,
+      },
+    });
+  });
 });
