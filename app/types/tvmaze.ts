@@ -10,6 +10,7 @@ export interface TVMazeShowResponse {
     average: number | null;
   };
   summary: string | null;
+  genres?: string[];
   image: {
     medium: string;
   } | null;

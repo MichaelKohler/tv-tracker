@@ -17,8 +17,12 @@ describe("recommendation criteria", () => {
     ["8.5", "1000"],
     ["10", " 5 "],
   ])("accepts rating %j and votes %j", (minRating, minVotes) => {
-    expect(parseCriteria({ minRating, minVotes })).toEqual({
-      criteria: { minRating: Number(minRating), minVotes: Number(minVotes) },
+    expect(parseCriteria({ minRating, minVotes, genre: "Drama" })).toEqual({
+      criteria: {
+        minRating: Number(minRating),
+        minVotes: Number(minVotes),
+        genre: "Drama",
+      },
       errors: {},
     });
   });
@@ -26,7 +30,11 @@ describe("recommendation criteria", () => {
   it.each(["", "abc", "-1", "10.1", "1e1", "NaN"])(
     "rejects rating %j",
     (minRating) => {
-      const { criteria, errors } = parseCriteria({ minRating, minVotes: "1" });
+      const { criteria, errors } = parseCriteria({
+        minRating,
+        minVotes: "1",
+        genre: "",
+      });
 
       expect(criteria).toBeNull();
       expect(errors.minRating).toBeDefined();
@@ -37,7 +45,11 @@ describe("recommendation criteria", () => {
   it.each(["", "abc", "-1", "1.5", "99999999999"])(
     "rejects votes %j",
     (minVotes) => {
-      const { criteria, errors } = parseCriteria({ minRating: "8", minVotes });
+      const { criteria, errors } = parseCriteria({
+        minRating: "8",
+        minVotes,
+        genre: "",
+      });
 
       expect(criteria).toBeNull();
       expect(errors.minVotes).toBeDefined();
@@ -49,7 +61,11 @@ describe("recommendation criteria", () => {
     expect(readCriteriaInput(new URLSearchParams("minRating=8"))).toEqual({
       minRating: "8",
       minVotes: "1000",
+      genre: "",
     });
+    expect(
+      readCriteriaInput(new URLSearchParams("minRating=8&genre=Drama"))
+    ).toMatchObject({ genre: "Drama" });
   });
 
   it.each([
@@ -63,13 +79,23 @@ describe("recommendation criteria", () => {
   });
 
   it("remembers criteria in a cookie", async () => {
-    const criteria = { minRating: 8.5, minVotes: 1000 };
+    const criteria = { minRating: 8.5, minVotes: 1000, genre: "Drama" };
     const setCookie = await rememberCriteria(criteria);
 
     expect(setCookie).toContain("Path=/tv;");
     await expect(
       readRememberedCriteria(requestWithCookie(setCookie.split(";")[0]))
     ).resolves.toEqual(criteria);
+  });
+
+  it("reads a cookie from before genres were added", async () => {
+    const value = btoa('{"minRating":8.5,"minVotes":1000}');
+
+    await expect(
+      readRememberedCriteria(
+        requestWithCookie(`recommendation-criteria=${value}`)
+      )
+    ).resolves.toEqual({ minRating: 8.5, minVotes: 1000, genre: "" });
   });
 
   it.each([

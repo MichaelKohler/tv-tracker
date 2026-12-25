@@ -11,6 +11,7 @@ const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 export interface RecommendationCriteria {
   minRating: number;
   minVotes: number;
+  genre: string;
 }
 
 export interface CriteriaErrors {
@@ -21,6 +22,7 @@ export interface CriteriaErrors {
 interface CriteriaInput {
   minRating: string;
   minVotes: string;
+  genre: string;
 }
 
 const criteriaCookie = createCookie("recommendation-criteria", {
@@ -39,6 +41,7 @@ export function parseCriteria(input: CriteriaInput): {
   const rawVotes = input.minVotes.trim();
   const minRating = Number(rawRating);
   const minVotes = Number(rawVotes);
+  const genre = input.genre.trim();
   const errors: CriteriaErrors = {};
 
   if (!DECIMAL_PATTERN.test(rawRating) || minRating > MAX_RATING) {
@@ -51,7 +54,9 @@ export function parseCriteria(input: CriteriaInput): {
 
   return {
     criteria:
-      errors.minRating || errors.minVotes ? null : { minRating, minVotes },
+      errors.minRating || errors.minVotes
+        ? null
+        : { minRating, minVotes, genre },
     errors,
   };
 }
@@ -69,6 +74,7 @@ export function readCriteriaInput(
   return {
     minRating: minRating ?? "",
     minVotes: minVotes ?? `${DEFAULT_MIN_VOTES}`,
+    genre: searchParams.get("genre") ?? "",
   };
 }
 
@@ -89,11 +95,12 @@ export async function readRememberedCriteria(
     return null;
   }
 
-  const { minRating, minVotes } = remembered as Record<string, unknown>;
+  const { minRating, minVotes, genre } = remembered as Record<string, unknown>;
 
   return parseCriteria({
     minRating: String(minRating),
     minVotes: String(minVotes),
+    genre: typeof genre === "string" ? genre : "",
   }).criteria;
 }
 

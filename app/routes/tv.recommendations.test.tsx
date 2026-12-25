@@ -2,6 +2,7 @@ import "@testing-library/jest-dom";
 import userEvent from "@testing-library/user-event";
 
 import type {
+  getRatedShowGenres as GetRatedShowGenres,
   getRecommendations as GetRecommendations,
   hasRatedShows as HasRatedShows,
 } from "../models/rated-show.server";
@@ -19,6 +20,7 @@ vi.mock("../session.server", async () => ({
   requireUserId: vi.fn<() => Promise<string>>(async () => "123"),
 }));
 vi.mock("../models/rated-show.server", () => ({
+  getRatedShowGenres: vi.fn<typeof GetRatedShowGenres>(),
   getRecommendations: vi.fn<typeof GetRecommendations>(),
   hasRatedShows: vi.fn<typeof HasRatedShows>(),
 }));
@@ -32,7 +34,7 @@ const { RouterContextProvider, RouterProvider, createMemoryRouter } =
   await import("react-router");
 const { cleanup, render, screen } = await import("@testing-library/react");
 const { FLAGS, evaluateBoolean } = await import("../flags.server");
-const { getRecommendations, hasRatedShows } =
+const { getRatedShowGenres, getRecommendations, hasRatedShows } =
   await import("../models/rated-show.server");
 const { addShowFromRequest } = await import("../add-show.server");
 const {
@@ -106,6 +108,7 @@ describe("TV Recommendations Route", () => {
     vi.mocked(evaluateBoolean).mockResolvedValue(true);
     vi.mocked(getRecommendations).mockResolvedValue(FOUND);
     vi.mocked(hasRatedShows).mockResolvedValue(true);
+    vi.mocked(getRatedShowGenres).mockResolvedValue(["Crime", "Drama"]);
   });
 
   describe("loader", () => {
@@ -114,23 +117,43 @@ describe("TV Recommendations Route", () => {
 
       expect(getRecommendations).not.toHaveBeenCalled();
       expect(data.recommendations).toBeNull();
-      expect(data.input).toEqual({ minRating: "", minVotes: "1000" });
+      expect(data.input).toEqual({
+        minRating: "",
+        minVotes: "1000",
+        genre: "",
+      });
     });
 
     it("searches with the submitted criteria and page", async () => {
-      const { data } = await callLoader("?minRating=8.5&minVotes=50&page=2");
+      const { data } = await callLoader(
+        "?minRating=8.5&minVotes=50&genre=Drama&page=2"
+      );
 
       expect(getRecommendations).toHaveBeenCalledWith({
         userId: "123",
         minRating: 8.5,
         minVotes: 50,
+        genre: "Drama",
         page: 2,
       });
       expect(data.recommendations).toEqual(FOUND);
     });
 
+    it("shows all genres if the genre is unknown", async () => {
+      const { data } = await callLoader(
+        "?minRating=8.5&minVotes=50&genre=Unknown"
+      );
+
+      expect(getRecommendations).toHaveBeenCalledWith(
+        expect.objectContaining({ genre: "" })
+      );
+      expect(data.input.genre).toBe("");
+    });
+
     it("repeats the last search without parameters", async () => {
-      const { init } = await callLoader("?minRating=8.5&minVotes=50");
+      const { init } = await callLoader(
+        "?minRating=8.5&minVotes=50&genre=Drama"
+      );
       const setCookie = new Headers(init?.headers).get("Set-Cookie") ?? "";
       vi.mocked(getRecommendations).mockClear();
 
@@ -142,9 +165,14 @@ describe("TV Recommendations Route", () => {
         userId: "123",
         minRating: 8.5,
         minVotes: 50,
+        genre: "Drama",
         page: 1,
       });
-      expect(data.input).toEqual({ minRating: "8.5", minVotes: "50" });
+      expect(data.input).toEqual({
+        minRating: "8.5",
+        minVotes: "50",
+        genre: "Drama",
+      });
     });
 
     it("returns errors for invalid criteria without remembering them", async () => {
@@ -152,7 +180,11 @@ describe("TV Recommendations Route", () => {
 
       expect(getRecommendations).not.toHaveBeenCalled();
       expect(data.errors.minRating).toBeDefined();
-      expect(data.input).toEqual({ minRating: "11", minVotes: "50" });
+      expect(data.input).toEqual({
+        minRating: "11",
+        minVotes: "50",
+        genre: "",
+      });
       expect(init).toBeNull();
     });
 
@@ -221,18 +253,37 @@ describe("TV Recommendations Route", () => {
       await userEvent.click(screen.getByRole("button", { name: "Find shows" }));
 
       expect(await screen.findByText("Breaking Bad")).toBeInTheDocument();
-      expect(router.state.location.search).toBe("?minRating=9&minVotes=1000");
+      expect(router.state.location.search).toBe(
+        "?minRating=9&minVotes=1000&genre="
+      );
+    });
+
+    it("filters by the chosen genre", async () => {
+      const router = renderRoute("?minRating=9&minVotes=50");
+      const genreSelect = await screen.findByLabelText("Genre (optional)");
+      expect(genreSelect).toHaveDisplayValue("All genres");
+
+      await userEvent.selectOptions(genreSelect, "Drama");
+      await userEvent.click(screen.getByRole("button", { name: "Find shows" }));
+
+      expect(
+        await screen.findByText("250 Drama shows rated 9 or higher")
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Genre (optional)")).toHaveValue("Drama");
+      expect(router.state.location.search).toBe(
+        "?minRating=9&minVotes=50&genre=Drama"
+      );
     });
 
     it("keeps the criteria in the page links", async () => {
-      renderRoute("?minRating=9&minVotes=50&page=2");
+      renderRoute("?minRating=9&minVotes=50&genre=Drama&page=2");
 
       expect(
-        await screen.findByText("250 shows rated 9 or higher")
+        await screen.findByText("250 Drama shows rated 9 or higher")
       ).toBeInTheDocument();
       expect(screen.getAllByRole("link", { name: "Next" })[0]).toHaveAttribute(
         "href",
-        `${PATH}?minRating=9&minVotes=50&page=3`
+        `${PATH}?minRating=9&minVotes=50&genre=Drama&page=3`
       );
     });
 

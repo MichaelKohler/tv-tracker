@@ -127,6 +127,11 @@ test("recommends shows by IMDb rating", async ({ page }) => {
   ]);
   await expect(page.getByLabel("Minimum IMDb rating")).toHaveValue("9.4");
 
+  await page.getByLabel("Genre").selectOption("War");
+  await page.getByRole("button", { name: "Find shows" }).click();
+  await expect(showNames).toHaveText(["Results", "Band of Brothers"]);
+  await page.getByLabel("Genre").selectOption("All genres");
+
   await page.getByLabel("Minimum IMDb rating").fill("9.3");
   await page.getByLabel("Minimum number of votes").fill("1000000");
   await page.getByRole("button", { name: "Find shows" }).click();
