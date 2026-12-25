@@ -17,7 +17,11 @@ import {
   rememberCriteria,
 } from "../recommendation-criteria.server";
 import { FLAGS, evaluateBoolean } from "../flags.server";
-import { getRecommendations, hasRatedShows } from "../models/rated-show.server";
+import {
+  getRatedShowGenres,
+  getRecommendations,
+  hasRatedShows,
+} from "../models/rated-show.server";
 import ErrorAlert from "../components/error-alert";
 import Pagination from "../components/pagination";
 import ShowResult from "../components/show-result";
@@ -32,7 +36,8 @@ type Recommendations = Awaited<ReturnType<typeof getRecommendations>>;
 
 type LoaderData = {
   features: { recommendations: boolean; addShow: boolean };
-  input: { minRating: string; minVotes: string };
+  input: { minRating: string; minVotes: string; genre: string };
+  genres: string[];
   errors: CriteriaErrors;
   recommendations: Recommendations | null;
   ratingsAvailable: boolean;
@@ -50,7 +55,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       recommendations: recommendationsEnabled,
       addShow: addShowEnabled,
     },
-    input: { minRating: "", minVotes: `${DEFAULT_MIN_VOTES}` },
+    input: { minRating: "", minVotes: `${DEFAULT_MIN_VOTES}`, genre: "" },
+    genres: [],
     errors: {},
     recommendations: null,
     ratingsAvailable: true,
@@ -62,17 +68,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const { searchParams } = new URL(request.url);
   const submittedInput = readCriteriaInput(searchParams);
-  const { criteria, errors } = submittedInput
+  const genres = await getRatedShowGenres();
+  const { criteria: parsedCriteria, errors } = submittedInput
     ? parseCriteria(submittedInput)
     : { criteria: await readRememberedCriteria(request), errors: {} };
 
-  if (!criteria) {
+  if (!parsedCriteria) {
     return data({
       ...emptyData,
+      genres,
       input: submittedInput ?? emptyData.input,
       errors,
     });
   }
+
+  const criteria = {
+    ...parsedCriteria,
+    genre: genres.includes(parsedCriteria.genre) ? parsedCriteria.genre : "",
+  };
 
   const recommendations = await getRecommendations({
     userId,
@@ -89,9 +102,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return data(
     {
       ...emptyData,
+      genres,
       input: {
         minRating: `${criteria.minRating}`,
         minVotes: `${criteria.minVotes}`,
+        genre: criteria.genre,
       },
       recommendations,
       ratingsAvailable: recommendations.total > 0 || (await hasRatedShows()),
@@ -153,8 +168,8 @@ function Results({
   return (
     <>
       <p className="mt-3">
-        {total.toLocaleString("en")} {total === 1 ? "show" : "shows"} rated{" "}
-        {input.minRating} or higher
+        {total.toLocaleString("en")} {input.genre && `${input.genre} `}
+        {total === 1 ? "show" : "shows"} rated {input.minRating} or higher
       </p>
       <output className="block">
         {actionData?.showId && !actionData.error && "Show added to your list."}
@@ -187,7 +202,7 @@ function Results({
 }
 
 export default function TVRecommendations() {
-  const { features, input, errors, recommendations, ratingsAvailable } =
+  const { features, input, genres, errors, recommendations, ratingsAvailable } =
     useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const isSearching =
@@ -211,11 +226,12 @@ export default function TVRecommendations() {
         Find well-rated TV shows you have not added yet. Enter the lowest IMDb
         rating you are interested in, and we list all shows with that rating or
         higher, best rated first. The minimum number of votes hides shows that
-        only a few people have rated. Ratings are updated once a day.
+        only a few people have rated. You can also pick a genre. Ratings are
+        updated once a day.
       </p>
 
       <Form
-        key={`${input.minRating}-${input.minVotes}`}
+        key={`${input.minRating}-${input.minVotes}-${input.genre}`}
         className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start"
       >
         <div className="flex flex-col gap-1">
@@ -260,6 +276,22 @@ export default function TVRecommendations() {
             </p>
           )}
         </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="genre">Genre (optional)</label>
+          <select
+            id="genre"
+            name="genre"
+            defaultValue={input.genre}
+            className="h-10 rounded-md border-2 border-mk bg-white px-3 text-lg"
+          >
+            <option value="">All genres</option>
+            {genres.map((genre) => (
+              <option key={genre} value={genre}>
+                {genre}
+              </option>
+            ))}
+          </select>
+        </div>
         <button
           type="submit"
           disabled={isSearching}
@@ -297,7 +329,8 @@ export default function TVRecommendations() {
       )}
       {!isSearching && recommendations?.total === 0 && ratingsAvailable && (
         <p className="mt-3">
-          No shows found. Try a lower rating or fewer votes.
+          No shows found. Try a lower rating
+          {input.genre ? ", fewer votes or another genre" : " or fewer votes"}.
         </p>
       )}
       {!isSearching && recommendations && recommendations.total > 0 && (

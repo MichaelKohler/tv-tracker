@@ -2,6 +2,7 @@ import { gzipSync } from "node:zlib";
 
 import {
   fetchRatedShows,
+  getRatedShowGenres,
   getRecommendations,
   hasRatedShows,
   replaceRatedShows,
@@ -22,18 +23,24 @@ const RATED_SHOW: RatedShow = {
   ended: null,
   imageUrl: null,
   summary: "Chemistry",
+  genres: ["Drama", "Crime"],
   imdbId: "tt0903747",
   imdbRating: 9.5,
   imdbVotes: 2718767,
 };
 
-const createMazeShow = (id: number, imdb: string | null) => ({
+const createMazeShow = (
+  id: number,
+  imdb: string | null,
+  genres?: string[]
+) => ({
   id,
   name: `Show ${id}`,
   premiered: "2008-01-20",
   ended: null,
   image: null,
   summary: "<p>Chemistry &amp; more</p>",
+  genres,
   externals: { imdb },
 });
 
@@ -45,7 +52,7 @@ describe("rated-show.server", () => {
   describe("fetchRatedShows", () => {
     it("joins all TVMaze pages with the IMDb ratings", async () => {
       const pages = [
-        [createMazeShow(1, "tt1"), createMazeShow(2, null)],
+        [createMazeShow(1, "tt1", ["Drama"]), createMazeShow(2, null)],
         [createMazeShow(3, "tt3"), createMazeShow(4, "tt-unrated")],
       ];
       vi.stubGlobal(
@@ -77,11 +84,17 @@ describe("rated-show.server", () => {
           ended: null,
           imageUrl: null,
           summary: "Chemistry & more",
+          genres: ["Drama"],
           imdbId: "tt1",
           imdbRating: 9.5,
           imdbVotes: 100,
         },
-        expect.objectContaining({ mazeId: 3, imdbRating: 7.1, imdbVotes: 20 }),
+        expect.objectContaining({
+          mazeId: 3,
+          genres: [],
+          imdbRating: 7.1,
+          imdbVotes: 20,
+        }),
       ]);
     });
   });
@@ -134,9 +147,26 @@ describe("rated-show.server", () => {
     });
   });
 
+  describe("getRatedShowGenres", () => {
+    it("lists the stored genres", async () => {
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([
+        { genre: "Crime" },
+        { genre: "Drama" },
+      ]);
+
+      await expect(getRatedShowGenres()).resolves.toEqual(["Crime", "Drama"]);
+    });
+  });
+
   describe("getRecommendations", () => {
-    const search = (page: number) =>
-      getRecommendations({ userId: "123", minRating: 8.5, minVotes: 10, page });
+    const search = (page: number, genre = "") =>
+      getRecommendations({
+        userId: "123",
+        minRating: 8.5,
+        minVotes: 10,
+        genre,
+        page,
+      });
 
     beforeEach(() => {
       vi.mocked(getAddedShowsMazeIds).mockResolvedValue(["42"]);
@@ -175,6 +205,16 @@ describe("rated-show.server", () => {
         rating: null,
         imdb: { id: "tt0903747", rating: 9.5, votes: 2718767 },
       });
+    });
+
+    it("only finds shows of the chosen genre", async () => {
+      await search(1, "Drama");
+
+      const where = expect.objectContaining({ genres: { has: "Drama" } });
+      expect(prisma.ratedShow.count).toHaveBeenCalledWith({ where });
+      expect(prisma.ratedShow.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where })
+      );
     });
 
     it.each([

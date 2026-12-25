@@ -335,6 +335,7 @@ async function seed() {
             "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg",
           summary:
             "A high school chemistry teacher turned methamphetamine manufacturer.",
+          genres: ["Drama", "Crime", "Thriller"],
           imdbId: "tt0903747",
           imdbRating: 9.5,
           imdbVotes: 2718767,
@@ -347,6 +348,7 @@ async function seed() {
           imageUrl:
             "https://static.tvmaze.com/uploads/images/medium_portrait/80/201679.jpg",
           summary: "The story of Easy Company during World War II.",
+          genres: ["Drama", "Action", "War"],
           imdbId: "tt0185906",
           imdbRating: 9.4,
           imdbVotes: 616665,
@@ -359,6 +361,7 @@ async function seed() {
           imageUrl:
             "https://static.tvmaze.com/uploads/images/medium_portrait/193/482599.jpg",
           summary: "The story of the 1986 nuclear accident.",
+          genres: ["Drama", "History"],
           imdbId: "tt7366338",
           imdbRating: 9.3,
           imdbVotes: 1082436,

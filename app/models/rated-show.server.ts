@@ -37,6 +37,7 @@ function toRatedShow(
     ended: show.ended ? new Date(show.ended) : null,
     imageUrl: show.image?.medium ?? null,
     summary: htmlToPlainText(show.summary),
+    genres: show.genres ?? [],
     imdbId,
     imdbRating: imdbRating.rating,
     imdbVotes: imdbRating.votes,
@@ -105,7 +106,16 @@ export async function hasRatedShows() {
   return ratedShow !== null;
 }
 
+export async function getRatedShowGenres(): Promise<string[]> {
+  const rows = await prisma.$queryRaw<
+    { genre: string }[]
+  >`SELECT DISTINCT unnest("genres") AS "genre" FROM "RatedShow" ORDER BY "genre"`;
+
+  return rows.map(({ genre }) => genre);
+}
+
 function toSearchResultShow({
+  genres: _genres,
   imdbId,
   imdbRating,
   imdbVotes,
@@ -122,11 +132,13 @@ export async function getRecommendations({
   userId,
   minRating,
   minVotes,
+  genre,
   page,
 }: {
   userId: User["id"];
   minRating: number;
   minVotes: number;
+  genre: string;
   page: number;
 }) {
   const addedShowIds = await getAddedShowsMazeIds(userId);
@@ -134,6 +146,7 @@ export async function getRecommendations({
     imdbRating: { gte: minRating },
     imdbVotes: { gte: minVotes },
     mazeId: { notIn: addedShowIds.map(Number) },
+    ...(genre ? { genres: { has: genre } } : {}),
   };
 
   const total = await prisma.ratedShow.count({ where });

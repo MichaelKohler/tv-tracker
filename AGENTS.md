@@ -188,14 +188,14 @@ Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E datab
 - `app/components/`: Reusable UI components (all with tests)
 - `app/hooks/`: Reusable hooks
 - `app/styles/tailwind.css`: Custom Tailwind theme with CSS variables
-- `app/recommendation-criteria.server.ts`: Validates the criteria of `/tv/recommendations` and remembers the last valid ones in a cookie, so the list shows again when the user comes back. The cookie path is `/tv`, because client-side navigations request `/tv/recommendations.data`
+- `app/recommendation-criteria.server.ts`: Validates the criteria of `/tv/recommendations` and remembers the last valid ones in a cookie, so the list shows again when the user comes back. The cookie path is `/tv`, because client-side navigations request `/tv/recommendations.data`. The genre is optional, and an empty string means all genres. The loader also treats a genre that no `RatedShow` has as all genres
 - `app/constants.ts`: TVMaze and IMDb endpoints
 
 ### Scripts
 
 - `scripts/`: Utility scripts for episode management and data updates
 - All scripts are TypeScript files using tsx runner
-- `scripts/update-rated-shows.ts`: Runs daily and replaces the `RatedShow` table, which `/tv/recommendations` searches. It joins IMDb's daily ratings file with the TVMaze show index by IMDb ID, which takes about 3 minutes, so it can't run in a request. It refuses to replace the table when fewer than half of the existing shows would remain. IMDb allows this data only for personal, non-commercial use and requires the attribution shown on the page
+- `scripts/update-rated-shows.ts`: Runs daily and replaces the `RatedShow` table, which `/tv/recommendations` searches. It joins IMDb's daily ratings file with the TVMaze show index by IMDb ID. The genres come from TVMaze, because the ratings file has none. The job takes about 3 minutes, so it can't run in a request. It refuses to replace the table when fewer than half of the existing shows would remain. IMDb allows this data only for personal, non-commercial use and requires the attribution shown on the page
 - Scripts run on import and aren't covered by the unit tests, so shared logic lives in `app/models/`: `fetchJSONWithRateLimitRetry` and `fetchShowIfExists` for TVMaze requests, `getOnlyShowByName` for show lookups (fails when several shows share the name), `parseWholeNumber` for numeric input, `processEach` and `reportFailures` for batch jobs
 
 ## Testing & Validation Strategy

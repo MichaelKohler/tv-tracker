@@ -45,7 +45,7 @@ Adding a show results in a link in `ShowsOnUser` to keep track which user has ad
 
 Episode links to users are stored in the `EpisodeOnUser` table. Whenever a new show is added, all episodes are marked as unwatched. When an episode gets marked as watched, a new entry in the `EpisodeOnUser` table is created. This saves storage space as not every episode needs to be added to every user.
 
-The `RatedShow` table holds all shows with an IMDb rating and is used for the recommendations page. The `Update Rated Shows` GitHub action replaces its content once a day with data from [IMDb](https://developer.imdb.com/non-commercial-datasets/) and [TVMaze](https://www.tvmaze.com/api). To fill it locally, run `vp run update:rated-shows`, which takes about 3 minutes. IMDb allows using this data for personal and non-commercial purposes only.
+The `RatedShow` table holds all shows with an IMDb rating, including their genres from TVMaze, and is used for the recommendations page. The `Update Rated Shows` GitHub action replaces its content once a day with data from [IMDb](https://developer.imdb.com/non-commercial-datasets/) and [TVMaze](https://www.tvmaze.com/api). To fill it locally, run `vp run update:rated-shows`, which takes about 3 minutes. IMDb allows using this data for personal and non-commercial purposes only.
 
 ## Metrics
 
