@@ -1,14 +1,19 @@
 import "@testing-library/jest-dom";
 import * as React from "react";
+import {
+  RouterContextProvider,
+  useActionData,
+  useLoaderData,
+} from "react-router";
 import { render, screen } from "@testing-library/react";
-import { useActionData, useLoaderData } from "react-router";
 import type { Navigation } from "react-router";
 
 import type { TVMazeSearchResult, TVMazeShowResponse } from "../types/tvmaze";
+import TVShow, { loader } from "./tv.$show";
 import { testEpisode, testShow } from "../test-utils";
-import TVShow from "./tv.$show";
 import type { User } from "../models/user.server";
-import type { loader } from "./tv.$show";
+import { evaluateBoolean } from "../flags.server";
+import { getShowById } from "../models/show.server";
 
 vi.mock("react-router", async () => ({
   ...(await vi.importActual("react-router")),
@@ -258,5 +263,55 @@ describe("TVShow Route", () => {
     render(<TVShow />);
 
     expect(screen.queryByText(/There was an error/)).not.toBeInTheDocument();
+  });
+
+  describe("loader", () => {
+    const loadShow = () =>
+      loader({
+        request: new Request("http://localhost:8080/tv/1"),
+        context: new RouterContextProvider(),
+        url: new URL("http://localhost"),
+        pattern: "",
+        params: { show: "1" },
+      });
+
+    const showResult = {
+      show: { ...testShow, episodes: [testEpisode], archived: false },
+      watchedEpisodes: [],
+      ignoredEpisodes: [],
+    };
+
+    it("evaluates flags while the show is loading", async () => {
+      let resolveShow: (result: typeof showResult) => void = () => {};
+      vi.mocked(getShowById).mockReturnValue(
+        new Promise((resolve) => {
+          resolveShow = resolve;
+        })
+      );
+      vi.mocked(evaluateBoolean).mockImplementation((flag) =>
+        Promise.resolve(flag === "mark-all-as-watched")
+      );
+
+      const resultPromise = loadShow();
+
+      await vi.waitFor(() => {
+        expect(getShowById).toHaveBeenCalledWith("1", "123");
+        expect(evaluateBoolean).toHaveBeenCalledTimes(2);
+      });
+
+      resolveShow(showResult);
+
+      expect(await resultPromise).toMatchObject({
+        ...showResult,
+        features: { markAllAsWatched: true, archive: false },
+      });
+    });
+
+    it("throws a 404 if the show does not exist", async () => {
+      vi.mocked(getShowById).mockResolvedValue({});
+      vi.mocked(evaluateBoolean).mockResolvedValue(true);
+
+      await expect(loadShow()).rejects.toMatchObject({ status: 404 });
+    });
   });
 });

@@ -12,28 +12,13 @@ import {
   getUnwatchedEpisodesCountForUser,
   getWatchedEpisodesCountForUser,
 } from "../models/episode.server";
-import { getUserId, requireUserId } from "../session.server";
 import { logError, logInfo } from "../logger.server";
 import MonthlyEpisodesChart from "../components/monthly-episodes-chart";
 import StatCard from "../components/stat-card";
 import { formatRuntime } from "../utils";
+import { requireUserId } from "../session.server";
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const statsRoute = await evaluateBoolean(
-    FLAGS.STATS_ROUTE,
-    await getUserId(request)
-  );
-
-  if (!statsRoute) {
-    return {
-      features: {
-        statsRoute: false,
-      },
-    };
-  }
-
-  const userId = await requireUserId(request);
-
+const loadStatistics = async (userId: string) => {
   logInfo("Loading statistics data", {});
 
   try {
@@ -69,9 +54,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       showsTracked,
       archivedShowsCount,
       last12MonthsStats,
-      features: {
-        statsRoute: true,
-      },
     };
   } catch (error) {
     logError("Failed to load statistics data", {}, error);
@@ -83,12 +65,26 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       showsTracked: 0,
       archivedShowsCount: 0,
       last12MonthsStats: [],
-      features: {
-        statsRoute: true,
-      },
       error: true,
     };
   }
+};
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const userId = await requireUserId(request);
+  const statisticsPromise = loadStatistics(userId);
+  const statsRoute = await evaluateBoolean(FLAGS.STATS_ROUTE, userId);
+
+  const statistics: Partial<Awaited<typeof statisticsPromise>> = statsRoute
+    ? await statisticsPromise
+    : {};
+
+  return {
+    ...statistics,
+    features: {
+      statsRoute,
+    },
+  };
 };
 
 function formatWatchTime(minutes: number): string {

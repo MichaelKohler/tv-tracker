@@ -41,18 +41,17 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     showId: params.show,
   });
 
-  const showResult = await getShowById(params.show, userId);
+  const [showResult, markAllAsWatched, archive] = await Promise.all([
+    getShowById(params.show, userId),
+    evaluateBoolean(FLAGS.MARK_ALL_AS_WATCHED, userId),
+    evaluateBoolean(FLAGS.ARCHIVE, userId),
+  ]);
 
   if (!showResult.show) {
     throw new Response("Not Found", {
       status: 404,
     });
   }
-
-  const [markAllAsWatched, archive] = await Promise.all([
-    evaluateBoolean(FLAGS.MARK_ALL_AS_WATCHED, userId),
-    evaluateBoolean(FLAGS.ARCHIVE, userId),
-  ]);
 
   logInfo("Show details loaded successfully", {
     showId: params.show,
