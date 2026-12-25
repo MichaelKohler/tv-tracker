@@ -2,7 +2,9 @@
   "name": "tv-tracker",
   "private": true,
   "license": "MIT",
-  "sideEffects": false,
+  "sideEffects": [
+    "./app/instrumentation.server.ts"
+  ],
   "type": "module",
   "scripts": {
     "build": "prisma generate && react-router build",

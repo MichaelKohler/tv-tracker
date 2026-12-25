@@ -1,4 +1,7 @@
-import { readSentryEnvironment } from "./sentry-config";
+import {
+  readSentryEnvironment,
+  withoutPostgresIntegration,
+} from "./sentry-config";
 
 describe("readSentryEnvironment", () => {
   it("reads the environment rendered by the server", () => {
@@ -12,5 +15,17 @@ describe("readSentryEnvironment", () => {
     const root = document.createElement("html");
 
     expect(readSentryEnvironment(root, "production")).toBe("production");
+  });
+});
+
+describe("withoutPostgresIntegration", () => {
+  it("removes only the Postgres integration", () => {
+    expect(
+      withoutPostgresIntegration([
+        { name: "Http" },
+        { name: "Postgres" },
+        { name: "Prisma" },
+      ])
+    ).toEqual([{ name: "Http" }, { name: "Prisma" }]);
   });
 });

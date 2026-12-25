@@ -31,4 +31,7 @@ export const scrubResetTokens = <T>(value: T): T => {
 export const resetTokenScrubbingIntegration = () => ({
   name: "ResetTokenScrubbing",
   processEvent: <T>(event: T): T => scrubResetTokens(event),
+  processSpan: <T extends object>(span: T): void => {
+    Object.assign(span, scrubResetTokens(span));
+  },
 });

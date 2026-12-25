@@ -59,7 +59,7 @@ Create `.env` file from `.env.example`:
 - `DATABASE_URL`: PostgreSQL connection string (required)
 - `SESSION_SECRET`: Session encryption key (required)
 - `RP_NAME`, `RP_ID`, `RP_ORIGIN`: Passkey relying party, also used as the origin of links in emails. Read them only through `getRelyingPartyConfig()` in `app/config.server.ts`. Outside production they default to `localhost` and `http://localhost:5173`; in production `RP_ID` and `RP_ORIGIN` are required. `entry.server.tsx` validates them when the server starts: `RP_ORIGIN` must be a bare origin, using https unless it is localhost, and `RP_ID` must be its hostname or a parent domain of it
-- `SENTRY_ENVIRONMENT`: Environment name reported to Sentry (optional, defaults to `NODE_ENV`). Read it only through `getSentryEnvironment()` in `app/config.server.ts`. The root layout renders it as `data-sentry-environment` on `<html>`, where `entry.client.tsx` reads it, so server and client report the same name
+- `SENTRY_ENVIRONMENT`: Environment name reported to Sentry (optional, defaults to `NODE_ENV`). Set it per environment on Vercel, because previews also run with `NODE_ENV=production`; CI uses `ci`. Read it only through `getSentryEnvironment()` in `app/config.server.ts`. The root layout renders it as `data-sentry-environment` on `<html>`, where `entry.client.tsx` reads it, so server and client report the same name
 - SMTP settings (optional, for email features)
 - Feature flags: Handled through flipt.io, using the `app/flags.server.ts` file. The environment is set in the `FLIPT_ENVIRONMENT` variable. An empty string means everything is enabled.
 
@@ -179,7 +179,9 @@ Keep `--env-file=.env.e2e` on every Prisma command you run against the E2E datab
 ### Application Code
 
 - `app/root.tsx`: Root layout, security headers, global styles
-- `app/sentry-config.ts`: Sentry DSN and trace sample rate, shared by `entry.client.tsx` and `instrumentation.server.ts`. The server follows the sampling decision of a trace the client started, so both must use the same rate
+- `app/sentry-config.ts`: Sentry DSN and trace sample rate, shared by `entry.client.tsx` and `instrumentation.server.ts`. The server follows the sampling decision of a trace the client started, so both must use the same rate. `withoutPostgresIntegration` drops Sentry's default Postgres integration, because the Prisma integration already records every query
+- `app/entry.server.tsx`: Server entry. Its `instrumentations` export creates the Sentry request, loader and action spans through React Router, so tracing works on Vercel, where Sentry can't be preloaded with `node --import`
+- `app/instrumentation.server.ts`: Calls `Sentry.init` on the server. It is imported only for its side effect, so it must stay listed under `sideEffects` in `package.json`. Otherwise the production build drops it and the server silently reports nothing to Sentry, while `vp dev` keeps working
 - `app/routes/`: File-based routing (React Router v7)
 - `app/routes/metrics.tsx`: Public `/metrics` endpoint in the Prometheus text format. Add a metric by adding an entry to `METRICS`.
 - `app/components/`: Reusable UI components (all with tests)
