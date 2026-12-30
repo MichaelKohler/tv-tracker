@@ -8,41 +8,41 @@ workflows:
         - 'aws-actions/configure-aws-credentials@v6.3.3'
     '.github/workflows/delete-episode-by-id.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/delete-episode.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/delete-season.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/force-update-episode.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/migration.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/remove-inexistent-episode-links.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/update-end-date.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/update-maze-id.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/update-rated-shows.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/update-show-status.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/update.yml':
         - 'actions/checkout@v7.0.1'
-        - 'voidzero-dev/setup-vp@v1.23.2'
+        - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/verify-lockfile.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -61,8 +61,8 @@ dependencies:
         commit: 'sha1-789683517d297d8e6dae7a179e3ab5483a61a739'
         owner_id: 57468012
         repo_id: 220391287
-    'voidzero-dev/setup-vp@v1.23.2':
-        ref: 'v1.23.2'
-        commit: 'sha1-f73b5bad028718b08aaee25279c97aecd73644b3'
+    'voidzero-dev/setup-vp@v1.23.3':
+        ref: 'v1.23.3'
+        commit: 'sha1-4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060'
         owner_id: 149750581
         repo_id: 1133264797
